@@ -129,3 +129,20 @@ jobs:
 
       - name: Smoke test on WordPress ${{ matrix.wordpress }}
         run: bin/wp-smoke.sh "${{ matrix.wordpress }}"
+
+  # One required context for the branch rules: it fails when any job above did
+  # not succeed (a skipped or cancelled job counts as a failure).
+  ci-required:
+    name: CI required
+    if: always()
+    needs: [php, ui, wordpress]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every job succeeded
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "job results: $RESULTS"
+          for result in $RESULTS; do
+            [[ "$result" == "success" ]] || { echo "::error::a required job finished as $result"; exit 1; }
+          done

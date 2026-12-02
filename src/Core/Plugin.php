@@ -47,6 +47,12 @@ use Symfony\Component\Routing\RequestContext;
 final class Plugin
 {
     /**
+     * The plugin's own gate for managing widgets: the admin menu page and the
+     * REST write routes both require it. Granted to administrators on activation.
+     */
+    public const string MANAGE_CAPABILITY = 'mdgbp_manage';
+
+    /**
      * Custom capabilities granted per role on activation, revoked on
      * deactivation. A central, extensible map (contrast scattered add_cap calls)
      * driven through the wp-adapter's {@see CapabilityRegistrar}.
@@ -59,7 +65,7 @@ final class Plugin
      * @var array<string, list<string>>
      */
     private const array CAPABILITY_MAP = [
-        'administrator' => ['mdgbp_manage'],
+        'administrator' => [self::MANAGE_CAPABILITY],
     ];
     private static ?ContainerBuilder $container = null;
 
@@ -221,7 +227,7 @@ final class Plugin
         $menu = new MenuPage(
             'MIDDAG Boilerplate',
             'MIDDAG Boilerplate',
-            WpCapability::ManageOptions,
+            self::MANAGE_CAPABILITY,
             'dashicons-screenoptions',
         );
 

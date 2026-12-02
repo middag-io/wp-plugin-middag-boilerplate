@@ -7,7 +7,7 @@
  * x-release-please-start-version
  * Version:           1.0.0
  * x-release-please-end
- * Requires at least: 6.5
+ * Requires at least: 7.0
  * Requires PHP:      8.3
  * Author:            MIDDAG
  * Author URI:        https://middag.io

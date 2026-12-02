@@ -12,7 +12,8 @@
 #   1. the plugin activates and creates its table;
 #   2. the admin page answers with the Inertia mount node and the widget list
 #      contract, and refuses a POST without the nonce;
-#   3. a REST route answers (public read) and refuses an anonymous write.
+#   3. a REST route answers (public read) and refuses an anonymous write;
+#   4. a logged-in Subscriber is refused on REST and on the admin page.
 #
 # The database is installed from scratch: point it at a database used for
 # nothing else. Needs php, curl, unzip and wp-cli (`wp`) on the PATH, and
@@ -150,5 +151,34 @@ grep -q 'Smoke widget' <<<"$body" || fail 'the REST list does not carry the stor
 status="$(curl -sS -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{"name":"anon"}' "$rest")"
 [[ "$status" =~ ^40[13]$ ]] || fail "an anonymous REST write answered $status, expected 401 or 403"
 echo 'wp-smoke: ok REST read is public and an anonymous write is refused'
+
+# 7. Capability: a logged-in Subscriber is refused on REST and on the admin
+# page, the administrator is accepted on REST (with the wp_rest nonce).
+wp_cli user create subscriber subscriber@example.test --role=subscriber \
+    --user_pass=subscriber-password >/dev/null
+sub_cookies="$(mktemp)"
+trap 'rm -f "$sub_cookies"; cleanup' EXIT
+curl -sS -c "$sub_cookies" -b 'wordpress_test_cookie=WP%20Cookie%20check' -o /dev/null \
+    --data-urlencode 'log=subscriber' --data-urlencode 'pwd=subscriber-password' \
+    --data-urlencode "redirect_to=$base/wp-admin/" --data-urlencode 'testcookie=1' \
+    "$base/wp-login.php"
+
+sub_nonce="$(curl -fsS -b "$sub_cookies" "$base/wp-admin/admin-ajax.php?action=rest-nonce")"
+admin_nonce="$(curl -fsS -b "$cookies" "$base/wp-admin/admin-ajax.php?action=rest-nonce")"
+[[ -n "$sub_nonce" && -n "$admin_nonce" ]] || fail 'could not get the wp_rest nonces'
+
+status="$(curl -sS -b "$sub_cookies" -o /dev/null -w '%{http_code}' -H "X-WP-Nonce: $sub_nonce" \
+    -H 'Content-Type: application/json' -d '{"name":"subscriber widget"}' "$rest")"
+[[ "$status" == '403' ]] || fail "a Subscriber REST write answered $status, expected 403"
+[[ "$(wp_cli db query "SELECT COUNT(*) FROM wp_mdgbp_widget WHERE name='subscriber widget'" --skip-column-names)" == '0' ]] \
+    || fail 'the refused Subscriber write stored a widget'
+
+status="$(curl -sS -b "$cookies" -o /dev/null -w '%{http_code}' -H "X-WP-Nonce: $admin_nonce" \
+    -H 'Content-Type: application/json' -d '{"name":"admin widget"}' "$rest")"
+[[ "$status" == '201' ]] || fail "an administrator REST write answered $status, expected 201"
+
+sub_page="$(curl -sS -b "$sub_cookies" "$base/wp-admin/admin.php?page=middag-boilerplate" || true)"
+! grep -q 'id="middag-boilerplate-app"' <<<"$sub_page" || fail 'a Subscriber was served the admin page'
+echo 'wp-smoke: ok a Subscriber is refused on REST and on the admin page, the administrator may write'
 
 echo 'wp-smoke: passed'
