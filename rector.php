@@ -6,7 +6,6 @@ use Rector\CodingStyle\Rector\ArrowFunction\ArrowFunctionDelegatingCallToFirstCl
 use Rector\Config\RectorConfig;
 use Rector\Php55\Rector\String_\StringClassNameToClassConstantRector;
 use Rector\Php81\Rector\Array_\ArrayToFirstClassCallableRector;
-use Rector\PHPUnit\Set\PHPUnitSetList;
 use Rector\Set\ValueObject\LevelSetList;
 use Rector\Set\ValueObject\SetList;
 
@@ -18,13 +17,15 @@ return RectorConfig::configure()
     ])
     ->withImportNames(importShortClasses: false)
     ->withSets([
-        LevelSetList::UP_TO_PHP_82,
+        LevelSetList::UP_TO_PHP_83,
         SetList::CODE_QUALITY,
         SetList::DEAD_CODE,
         SetList::TYPE_DECLARATION,
-        SetList::EARLY_RETURN,
-        PHPUnitSetList::PHPUNIT_120,
     ])
+    ->withPreparedSets(earlyReturn: true)
+    // Versioned PHPUnit sets were removed from Rector: composer-based detection
+    // follows the installed PHPUnit version.
+    ->withComposerBased(phpunit: true)
     ->withSkip([
         // First-class callables ($obj->m(...)) create a fresh Closure each call,
         // so remove_action()/remove_filter() by reference stops working. Keep
