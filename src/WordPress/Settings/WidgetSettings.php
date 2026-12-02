@@ -26,11 +26,11 @@ use Middag\WordPress\Settings\Tab;
  */
 final class WidgetSettings
 {
-    public const PAGE = 'middag-boilerplate-settings';
+    public const string PAGE = 'middag-boilerplate-settings';
 
-    public const OPTION_GROUP = 'middag_boilerplate';
+    public const string OPTION_GROUP = 'middag_boilerplate';
 
-    private const TAB = 'general';
+    private const string TAB = 'general';
 
     /**
      * @return list<Tab>

@@ -20,8 +20,8 @@ use PHPUnit\Framework\TestCase;
  */
 final class PluginHeaderTest extends TestCase
 {
-    private const MAIN_FILE = '/middag-boilerplate.php';
-    private const VERSION_CONST = 'MIDDAG_BOILERPLATE_VERSION';
+    private const string MAIN_FILE = '/middag-boilerplate.php';
+    private const string VERSION_CONST = 'MIDDAG_BOILERPLATE_VERSION';
 
     public function testVersionHeaderIsCleanSemverMatchingTheConst(): void
     {

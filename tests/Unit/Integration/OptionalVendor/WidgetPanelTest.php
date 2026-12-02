@@ -101,9 +101,9 @@ namespace Middag\WpBoilerplate\Tests\Unit\Integration\OptionalVendor {
 
         private function widgetService(Widget ...$active): WidgetService
         {
-            $repository = new class(array_values($active)) implements WidgetRepositoryInterface {
+            $repository = new readonly class(array_values($active)) implements WidgetRepositoryInterface {
                 /** @param list<Widget> $active */
-                public function __construct(private readonly array $active) {}
+                public function __construct(private array $active) {}
 
                 public function store(Widget $widget): void {}
 

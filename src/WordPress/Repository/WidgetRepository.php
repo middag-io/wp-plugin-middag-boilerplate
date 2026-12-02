@@ -29,7 +29,7 @@ use Middag\WpBoilerplate\WordPress\Persistence\WidgetMapper;
  */
 final class WidgetRepository extends AbstractRepository implements WidgetRepositoryInterface
 {
-    private const LOGICAL_TABLE = 'mdgbp_widget';
+    private const string LOGICAL_TABLE = 'mdgbp_widget';
 
     public function __construct(
         ConnectionAdapterInterface $connection,

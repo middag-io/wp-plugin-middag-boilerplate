@@ -20,7 +20,7 @@ use Middag\WpBoilerplate\Domain\Widget\WidgetSchema;
  */
 final class SchemaInstaller
 {
-    private const LOGICAL_TABLE = 'mdgbp_widget';
+    private const string LOGICAL_TABLE = 'mdgbp_widget';
 
     public function install(ConnectionAdapterInterface $connection): void
     {
