@@ -45,13 +45,13 @@ final class RemoteCatalogSyncServiceTest extends TestCase
      */
     private function catalog(bool $configured, array $names): RemoteCatalogClientInterface
     {
-        return new class($configured, $names) implements RemoteCatalogClientInterface {
+        return new readonly class($configured, $names) implements RemoteCatalogClientInterface {
             /**
              * @param list<string> $names
              */
             public function __construct(
-                private readonly bool $configured,
-                private readonly array $names,
+                private bool $configured,
+                private array $names,
             ) {}
 
             public function isConfigured(): bool
@@ -68,8 +68,8 @@ final class RemoteCatalogSyncServiceTest extends TestCase
 
     private function fixedClock(string $moment): ClockInterface
     {
-        return new class($moment) implements ClockInterface {
-            public function __construct(private readonly string $moment) {}
+        return new readonly class($moment) implements ClockInterface {
+            public function __construct(private string $moment) {}
 
             public function now(): DateTimeImmutable
             {

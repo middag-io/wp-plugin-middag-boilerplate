@@ -95,10 +95,10 @@ final class RemoteCatalogClientTest extends TestCase
 
     private function client(string $baseUrl, string $apiKey): RemoteCatalogClient
     {
-        $config = new class($baseUrl, $apiKey) implements ConfigResolverInterface {
+        $config = new readonly class($baseUrl, $apiKey) implements ConfigResolverInterface {
             public function __construct(
-                private readonly string $baseUrl,
-                private readonly string $apiKey,
+                private string $baseUrl,
+                private string $apiKey,
             ) {}
 
             public function get(string $key, ?string $entitySlug = null, string $default = ''): string

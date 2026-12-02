@@ -87,11 +87,11 @@ final class DemoHooksTest extends TestCase
      */
     private function repository(array $active): WidgetRepositoryInterface
     {
-        return new class($active) implements WidgetRepositoryInterface {
+        return new readonly class($active) implements WidgetRepositoryInterface {
             /**
              * @param list<Widget> $active
              */
-            public function __construct(private readonly array $active) {}
+            public function __construct(private array $active) {}
 
             public function store(Widget $widget): void {}
 

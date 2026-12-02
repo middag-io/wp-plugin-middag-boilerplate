@@ -38,7 +38,13 @@ namespace {
             public function __construct(
                 private readonly array $params = [],
                 private readonly array $jsonParams = [],
+                private readonly string $method = 'POST',
             ) {}
+
+            public function get_method(): string
+            {
+                return $this->method;
+            }
 
             public function get_param(string $key): mixed
             {
@@ -52,6 +58,27 @@ namespace {
             {
                 return $this->jsonParams;
             }
+        }
+    }
+}
+
+namespace {
+    if (!class_exists('WP_Error')) {
+        class WP_Error
+        {
+            /** @param array<string, mixed> $data */
+            public function __construct(
+                public string $code = '',
+                public string $message = '',
+                public array $data = [],
+            ) {}
+        }
+    }
+
+    if (!class_exists('WP_User')) {
+        class WP_User
+        {
+            public function __construct(public int $ID = 0) {}
         }
     }
 }
@@ -138,12 +165,72 @@ namespace Middag\WpBoilerplate\Tests\Integration\Api\V1 {
             self::assertSame([$this->controller, 'index'], $calls[0]['args']['callback']);
             self::assertSame([$this->controller, 'publicPermissionCheck'], $calls[0]['args']['permission_callback']);
 
-            // Authenticated write: POST /widgets falls back to the session
-            // permission check — NEVER __return_true for a write.
+            // Write: POST /widgets needs an authenticated user who holds the
+            // plugin capability — NEVER __return_true for a write.
             self::assertSame('/widgets', $calls[1]['path']);
             self::assertSame('POST', $calls[1]['args']['methods']);
             self::assertSame([$this->controller, 'store'], $calls[1]['args']['callback']);
-            self::assertSame([$this->controller, 'permissionCheck'], $calls[1]['args']['permission_callback']);
+            self::assertSame([$this->controller, 'managePermissionCheck'], $calls[1]['args']['permission_callback']);
+        }
+
+        public function testAWriteNeedsTheCapabilityNotJustALogin(): void
+        {
+            when('is_wp_error')->alias(static fn (mixed $value): bool => $value instanceof \WP_Error);
+            $subscriber = new \WP_User(7);
+            $manager = new \WP_User(8);
+            when('user_can')->alias(
+                static fn (\WP_User $user, string $capability): bool => $user === $manager && 'mdgbp_manage' === $capability,
+            );
+
+            $withUser = static function (?\WP_User $user): WidgetController {
+                $authenticator = new readonly class($user) implements RequestAuthenticatorInterface {
+                    public function __construct(private ?\WP_User $user) {}
+
+                    public function resolveUser(WP_REST_Request $request): \WP_Error|\WP_User
+                    {
+                        return $this->user ?? new \WP_Error('unauthorized', 'User not authenticated.', ['status' => 401]);
+                    }
+
+                    public function isAdmin(WP_REST_Request $request): bool
+                    {
+                        return false;
+                    }
+                };
+
+                return new WidgetController($authenticator, new WidgetService(
+                    new class implements WidgetRepositoryInterface {
+                        public function store(Widget $widget): void {}
+
+                        public function ofId(int $id): ?Widget
+                        {
+                            return null;
+                        }
+
+                        public function allActive(): array
+                        {
+                            return [];
+                        }
+                    },
+                    new class implements ClockInterface {
+                        public function now(): DateTimeImmutable
+                        {
+                            return new DateTimeImmutable();
+                        }
+                    },
+                ));
+            };
+
+            $request = new WP_REST_Request();
+
+            $anonymous = $withUser(null)->managePermissionCheck($request);
+            self::assertInstanceOf(\WP_Error::class, $anonymous);
+            self::assertSame(401, $anonymous->data['status']);
+
+            $refused = $withUser($subscriber)->managePermissionCheck($request);
+            self::assertInstanceOf(\WP_Error::class, $refused);
+            self::assertSame(403, $refused->data['status']);
+
+            self::assertTrue($withUser($manager)->managePermissionCheck($request));
         }
 
         public function testIndexReturnsActiveWidgetsInASuccessEnvelope(): void
@@ -226,8 +313,8 @@ namespace Middag\WpBoilerplate\Tests\Integration\Api\V1 {
 
         private function fixedClock(string $moment): ClockInterface
         {
-            return new class($moment) implements ClockInterface {
-                public function __construct(private readonly string $moment) {}
+            return new readonly class($moment) implements ClockInterface {
+                public function __construct(private string $moment) {}
 
                 public function now(): DateTimeImmutable
                 {

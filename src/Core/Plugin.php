@@ -18,8 +18,10 @@ use Middag\WordPress\Definition\DefinitionRegistrar;
 use Middag\WordPress\Definition\PostTypeDefinition;
 use Middag\WordPress\Hook\HookRegistrar;
 use Middag\WordPress\Http\Inertia\InertiaAdapter;
+use Middag\WordPress\Http\PhpSapiEmitter;
 use Middag\WordPress\Http\Routing\RestRouteRegistrar;
-use Middag\WordPress\Http\Routing\Router;
+use Middag\WordPress\Http\Routing\WpRouter;
+use Middag\WordPress\Http\WpHttpKernel;
 use Middag\WordPress\Runtime\WpComponentContext;
 use Middag\WordPress\Security\CapabilityRegistrar;
 use Middag\WordPress\Security\Enum\WpCapability;
@@ -28,7 +30,11 @@ use Middag\WpBoilerplate\Domain\Widget\SyncWidgetsService;
 use Middag\WpBoilerplate\UI\WidgetPageController;
 use Middag\WpBoilerplate\WordPress\Schema\SchemaInstaller;
 use Middag\WpBoilerplate\WordPress\Settings\WidgetSettings;
+use Nyholm\Psr7\Factory\Psr17Factory;
+use Symfony\Bridge\PsrHttpMessage\Factory\HttpFoundationFactory;
+use Symfony\Bridge\PsrHttpMessage\Factory\PsrHttpFactory;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\Routing\RequestContext;
 
 /**
  * Runtime composition root: builds the DI container once on `plugins_loaded`
@@ -41,6 +47,12 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
 final class Plugin
 {
     /**
+     * The plugin's own gate for managing widgets: the admin menu page and the
+     * REST write routes both require it. Granted to administrators on activation.
+     */
+    public const string MANAGE_CAPABILITY = 'mdgbp_manage';
+
+    /**
      * Custom capabilities granted per role on activation, revoked on
      * deactivation. A central, extensible map (contrast scattered add_cap calls)
      * driven through the wp-adapter's {@see CapabilityRegistrar}.
@@ -52,8 +64,8 @@ final class Plugin
      *
      * @var array<string, list<string>>
      */
-    private const CAPABILITY_MAP = [
-        'administrator' => ['mdgbp_manage'],
+    private const array CAPABILITY_MAP = [
+        'administrator' => [self::MANAGE_CAPABILITY],
     ];
     private static ?ContainerBuilder $container = null;
 
@@ -74,10 +86,11 @@ final class Plugin
             basePath: plugin_dir_path($pluginFile),
         );
 
-        // DI is the primary path; HostContext is the static fallback the libs read
-        // when a collaborator was constructed outside the container.
+        // The neutral bridge is HostComponentContextInterface: the context is bound
+        // in the container below and injected where it is needed. HostContext is
+        // only a process-wide slot, filled here for collaborators that are built
+        // outside the container.
         HostContext::set($context);
-
         // @var \wpdb $wpdb
         global $wpdb;
 
@@ -150,7 +163,7 @@ final class Plugin
 
             // Discover + register every *Hooks class under src/WordPress/Hook,
             // resolving each from the container so hooks can take dependencies.
-            (new HookRegistrar($container, 'Middag\WpBoilerplate\WordPress\Hook\\', $hookDir))->register();
+            (new HookRegistrar($container, ['Middag\WpBoilerplate\WordPress\Hook\\' => $hookDir]))->register();
 
             // Schedule the hourly sync via the typed cron API. The handler is a
             // closure that lazily resolves SyncWidgetsService from the container
@@ -185,21 +198,36 @@ final class Plugin
      */
     private static function registerAdmin(ContainerBuilder $container, HostComponentContextInterface $context, string $assetsBaseUrl): void
     {
-        $router = new Router();
-        $router->get('/', [WidgetPageController::class, 'index']);
-        $router->post('/widgets', [WidgetPageController::class, 'store']);
+        // The page controller declares its routes with #[Route]; the router
+        // scans it, and the WordPress HTTP kernel (login, capability and nonce
+        // gates on top of the framework kernel) dispatches the matched route.
+        $router = new WpRouter();
+        $router->registerDefaultRoutes();
+        $router->scanAnnotations($container, WidgetPageController::class);
+        $router->initializeContext();
+
+        $psr17 = new Psr17Factory();
+        $kernel = new WpHttpKernel(
+            $container,
+            $router->getRoutes(),
+            $router->getContext() ?? new RequestContext(),
+            new HttpFoundationFactory(),
+            new PsrHttpFactory($psr17, $psr17, $psr17, $psr17),
+            debug: defined('WP_DEBUG') && WP_DEBUG,
+        );
 
         $admin = new AdminRouteRegistrar(
             $context,
             $router,
-            $container,
+            $kernel,
+            new PhpSapiEmitter(),
             static function (string $page, string $path): void {},
         );
 
         $menu = new MenuPage(
             'MIDDAG Boilerplate',
             'MIDDAG Boilerplate',
-            WpCapability::ManageOptions,
+            self::MANAGE_CAPABILITY,
             'dashicons-screenoptions',
         );
 

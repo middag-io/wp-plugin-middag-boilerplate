@@ -26,9 +26,9 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(WidgetRepository::class)]
 final class WidgetRepositoryTest extends TestCase
 {
-    private const CREATED_AT = '2026-01-01 00:00:00';
+    private const string CREATED_AT = '2026-01-01 00:00:00';
 
-    private const PHYSICAL_TABLE = 'wp_mdgbp_widget';
+    private const string PHYSICAL_TABLE = 'wp_mdgbp_widget';
 
     public function testStoreInsertsANewWidgetViaTheConnectionAdapter(): void
     {

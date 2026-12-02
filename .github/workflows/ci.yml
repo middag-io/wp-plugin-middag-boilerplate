@@ -21,7 +21,7 @@ jobs:
 
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
-          php-version: '8.2'
+          php-version: '8.3'
           tools: composer:v2
           coverage: pcov
 
@@ -71,3 +71,78 @@ jobs:
       - run: npm run test
 
       - run: npm run build:wp
+
+  # The plugin on a real WordPress and a real database: activate it, open the
+  # admin page, call a REST route (bin/wp-smoke.sh). The unit and integration
+  # suites above run on mocks; this job is the proof that the composed plugin
+  # boots. WordPress: the latest major and the previous one. Database: one
+  # MySQL and one MariaDB LTS series.
+  wordpress:
+    name: WordPress ${{ matrix.wordpress }} on ${{ matrix.database.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        wordpress: ['7.0', '7.1']
+        database:
+          - name: MySQL 8.4
+            image: mysql:8.4@sha256:a81d043930e51745522bd5c430961cf8286f0a23f0a9a2a6e0108f7ea71b0902
+            admin: mysqladmin
+          - name: MariaDB 11.4
+            image: mariadb:11.4@sha256:221c31c85c2243416cd7067326bc803694243bcf1d1edd3e655bee3e3124a476
+            admin: mariadb-admin
+    services:
+      # The MariaDB image reads the same MYSQL_* variables.
+      database:
+        image: ${{ matrix.database.image }}
+        env:
+          MYSQL_DATABASE: wordpress
+          MYSQL_USER: wordpress
+          MYSQL_PASSWORD: wordpress
+          MYSQL_RANDOM_ROOT_PASSWORD: 'yes'
+        ports:
+          - 127.0.0.1:3306:3306
+        options: >-
+          --health-cmd="${{ matrix.database.admin }} ping --host=127.0.0.1 --user=wordpress --password=wordpress"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=30
+    env:
+      WORDPRESS_DB_HOST: 127.0.0.1:3306
+      WORDPRESS_DB_NAME: wordpress
+      WORDPRESS_DB_USER: wordpress
+      WORDPRESS_DB_PASSWORD: wordpress
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.3'
+          extensions: mbstring, xml, mysqli
+          tools: composer:v2, wp-cli
+
+      - name: Install dependencies (no dev)
+        run: composer install --no-dev --no-interaction --prefer-dist --no-progress
+
+      - name: Smoke test on WordPress ${{ matrix.wordpress }}
+        run: bin/wp-smoke.sh "${{ matrix.wordpress }}"
+
+  # One required context for the branch rules: it fails when any job above did
+  # not succeed (a skipped or cancelled job counts as a failure).
+  ci-required:
+    name: CI required
+    if: always()
+    needs: [php, ui, wordpress]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every job succeeded
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "job results: $RESULTS"
+          for result in $RESULTS; do
+            [[ "$result" == "success" ]] || { echo "::error::a required job finished as $result"; exit 1; }
+          done

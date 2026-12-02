@@ -113,9 +113,9 @@ final class OptionalVendorHooksTest extends TestCase
             $active[] = new Widget($i, 'Widget ' . $i, WidgetStatus::Active, '2026-01-01 00:00:00');
         }
 
-        $repository = new class($active) implements WidgetRepositoryInterface {
+        $repository = new readonly class($active) implements WidgetRepositoryInterface {
             /** @param list<Widget> $active */
-            public function __construct(private readonly array $active) {}
+            public function __construct(private array $active) {}
 
             public function store(Widget $widget): void {}
 

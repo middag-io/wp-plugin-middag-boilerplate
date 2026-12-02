@@ -23,3 +23,6 @@
 .phpunit.result.cache
 .phpunit.cache/
 .php-cs-fixer.cache
+
+# Real-WordPress smoke test (bin/wp-smoke.sh)
+/.wordpress/

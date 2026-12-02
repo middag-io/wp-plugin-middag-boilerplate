@@ -7,4 +7,4 @@ declare(strict_types=1);
  * autoloader; Integration tests mock the WordPress runtime per-test with
  * brain/monkey.
  */
-require dirname(__DIR__) . '/vendor/autoload.php';
+require __DIR__ . '/../vendor/autoload.php';

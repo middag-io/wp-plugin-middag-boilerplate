@@ -21,11 +21,11 @@ use Middag\Framework\Kernel\Contract\ConfigResolverInterface;
  */
 final readonly class RemoteCatalogConfigResolver
 {
-    private const CONFIG_BASE_URL = 'remotecatalog_baseurl';
+    private const string CONFIG_BASE_URL = 'remotecatalog_baseurl';
 
-    private const CONFIG_API_KEY = 'remotecatalog_apikey';
+    private const string CONFIG_API_KEY = 'remotecatalog_apikey';
 
-    private const LEGACY_API_KEY_OPTION = 'mdgbp_api_key';
+    private const string LEGACY_API_KEY_OPTION = 'mdgbp_api_key';
 
     public function __construct(private ConfigResolverInterface $config) {}
 

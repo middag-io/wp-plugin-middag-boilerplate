@@ -43,8 +43,8 @@ final class WidgetServiceTest extends TestCase
 
     private function fixedClock(string $moment): ClockInterface
     {
-        return new class($moment) implements ClockInterface {
-            public function __construct(private readonly string $moment) {}
+        return new readonly class($moment) implements ClockInterface {
+            public function __construct(private string $moment) {}
 
             public function now(): DateTimeImmutable
             {

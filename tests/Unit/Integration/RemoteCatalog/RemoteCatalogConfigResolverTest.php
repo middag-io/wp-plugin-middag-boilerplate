@@ -67,11 +67,11 @@ final class RemoteCatalogConfigResolverTest extends TestCase
      */
     private function config(array $values): ConfigResolverInterface
     {
-        return new class($values) implements ConfigResolverInterface {
+        return new readonly class($values) implements ConfigResolverInterface {
             /**
              * @param array<string, string> $values
              */
-            public function __construct(private readonly array $values) {}
+            public function __construct(private array $values) {}
 
             public function get(string $key, ?string $entitySlug = null, string $default = ''): string
             {

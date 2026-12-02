@@ -61,6 +61,18 @@ composer test    # phpunit — Unit + Integration
 cd ui && npm run typecheck && npm run lint && npm run test
 ```
 
+Requirements: PHP 8.3 or newer, and the `2.0` release candidates of `middag-io/framework` and `middag-io/wordpress` (stable `^2.0` once they ship). WordPress 7.0 or 7.1, on MySQL or MariaDB.
+
+Smoke test on a real WordPress and a real database (the suites above run on mocks):
+
+```bash
+WORDPRESS_DB_HOST=127.0.0.1:3306 WORDPRESS_DB_NAME=wordpress \
+WORDPRESS_DB_USER=wordpress WORDPRESS_DB_PASSWORD=wordpress \
+bin/wp-smoke.sh 7.1
+```
+
+It needs `php`, `curl`, `unzip` and `wp-cli`, and a database used for nothing else (it is reset). The script installs the newest patch release of the WordPress major, links this checkout, activates the plugin, opens the admin page, posts a widget with and without the nonce and calls the REST route. CI runs it on WordPress 7.0 and 7.1, on MySQL 8.4 and MariaDB 11.4.
+
 ---
 
 ## The identity knobs (what `bin/init.php` rewrites)
