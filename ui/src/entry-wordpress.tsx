@@ -7,6 +7,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import { resolvePage } from './app/page-resolver';
+import { installNonceHeader } from './app/nonce';
 import { registerUi } from './app/register';
 
 declare global {
@@ -17,6 +18,9 @@ declare global {
 
 // Register the shell + blocks this plugin uses (selective — never registerDefaults).
 registerUi();
+
+// Echo the page's CSRF nonce as X-WP-Nonce on every mutating request.
+installNonceHeader(document.getElementById('middag-boilerplate-app'));
 
 void createInertiaApp({
   // MUST equal the PHP InertiaAdapter::mountId() → '{componentName}-app'.
