@@ -17,6 +17,8 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Psr\Clock\ClockInterface;
 use RuntimeException;
+use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\HttpFoundation\Request;
 
 use function Brain\Monkey\Functions\when;
 use function Brain\Monkey\setUp;
@@ -39,16 +41,12 @@ final class WidgetPageControllerTest extends TestCase
     /** @var array<string, mixed> */
     private array $serverBackup = [];
 
-    /** @var array<string, mixed> */
-    private array $postBackup = [];
-
     protected function setUp(): void
     {
         parent::setUp();
         setUp();
 
         $this->serverBackup = $_SERVER;
-        $this->postBackup = $_POST;
 
         // Leaf WordPress seams. esc_* / sanitize_* pass the value through so the
         // emitted payload stays assertable; nonces are stubbed valid.
@@ -63,7 +61,6 @@ final class WidgetPageControllerTest extends TestCase
     protected function tearDown(): void
     {
         $_SERVER = $this->serverBackup;
-        $_POST = $this->postBackup;
 
         tearDown();
         parent::tearDown();
@@ -73,13 +70,6 @@ final class WidgetPageControllerTest extends TestCase
     {
         // A classic (non-Inertia) admin GET -> the adapter emits the HTML mount node.
         unset($_SERVER['HTTP_X_INERTIA']);
-
-        $captured = null;
-        when('wp_json_encode')->alias(function (mixed $data) use (&$captured): string {
-            $captured = $data;
-
-            return (string) json_encode($data);
-        });
 
         $repository = $this->repositoryWith(
             new Widget(1, 'Sensor', WidgetStatus::Active, '2026-01-01 00:00:00'),
@@ -94,11 +84,12 @@ final class WidgetPageControllerTest extends TestCase
         self::assertStringContainsString('middag-boilerplate-app', $emitter->body);
         self::assertFalse($emitter->terminated);
 
-        // The page payload handed to the emitter is the canonical Inertia envelope.
+        // The page payload embedded in the mount node is the canonical Inertia envelope.
+        $captured = $this->pagePayload($emitter->body);
         self::assertIsArray($captured);
         self::assertSame('Widgets/Index', $captured['component']);
         self::assertArrayHasKey('contract', $captured['props']);
-        self::assertSame('nonce-123', $captured['props']['csrfToken']);
+        self::assertSame('nonce-123', $captured['props']['csrf_token']);
 
         // The DenseTable contract carries both active rows, the page id and title.
         $json = (string) json_encode($captured['props']['contract']);
@@ -112,18 +103,12 @@ final class WidgetPageControllerTest extends TestCase
     {
         unset($_SERVER['HTTP_X_INERTIA']);
 
-        $captured = null;
-        when('wp_json_encode')->alias(function (mixed $data) use (&$captured): string {
-            $captured = $data;
-
-            return (string) json_encode($data);
-        });
-
         $emitter = $this->recordingEmitter();
 
         // Empty list: exercises the max(1, $count) pagination guard.
         $this->controller($emitter, $this->repositoryWith())->index();
 
+        $captured = $this->pagePayload($emitter->body);
         self::assertIsArray($captured);
         self::assertSame('Widgets/Index', $captured['component']);
         self::assertStringContainsString('widget.index', (string) json_encode($captured['props']['contract']));
@@ -131,60 +116,59 @@ final class WidgetPageControllerTest extends TestCase
 
     public function testStoreCreatesWidgetAndRedirectsBackToTheList(): void
     {
-        $_SERVER['REQUEST_METHOD'] = 'POST';
-        $_POST['_wpnonce'] = 'valid';
-        $_POST['name'] = 'New Widget';
-
         $repository = $this->repositoryWith();
         $emitter = $this->recordingEmitter();
 
-        $this->runTerminating(fn () => $this->controller($emitter, $repository)->store());
+        $response = $this->controller($emitter, $repository, new Request(request: ['name' => 'New Widget']))->store();
 
         self::assertCount(1, $repository->stored);
         self::assertSame('New Widget', $repository->stored[0]->name());
         self::assertSame(WidgetStatus::Active, $repository->stored[0]->status());
 
-        self::assertSame('https://site.test/wp-admin/admin.php?page=middag-boilerplate', $emitter->redirect);
-        self::assertTrue($emitter->terminated);
+        // 303 so the Inertia client re-GETs the list after the POST.
+        self::assertSame(303, $response->getStatusCode());
+        self::assertSame('https://site.test/wp-admin/admin.php?page=middag-boilerplate', $response->headers->get('Location'));
     }
 
     public function testStoreSkipsCreationWhenNameIsBlank(): void
     {
-        $_SERVER['REQUEST_METHOD'] = 'POST';
-        $_POST['_wpnonce'] = 'valid';
-        // No 'name' key -> the `?? ''` fallback yields an empty, blank name.
-        unset($_POST['name']);
-
+        // No 'name' key -> the default yields an empty, blank name.
         $repository = $this->repositoryWith();
         $emitter = $this->recordingEmitter();
 
-        $this->runTerminating(fn () => $this->controller($emitter, $repository)->store());
+        $response = $this->controller($emitter, $repository, new Request())->store();
 
         self::assertSame([], $repository->stored, 'a blank name must not create a widget');
-        self::assertSame('https://site.test/wp-admin/admin.php?page=middag-boilerplate', $emitter->redirect);
-        self::assertTrue($emitter->terminated);
+        self::assertSame('https://site.test/wp-admin/admin.php?page=middag-boilerplate', $response->headers->get('Location'));
     }
 
     /**
-     * Run a callback whose final act terminates the request through the recording
-     * emitter (which throws instead of exiting), swallowing that terminal signal.
+     * Decode the Inertia page object from the `data-page` attribute of the mount node.
+     *
+     * @return null|array<string, mixed>
      */
-    private function runTerminating(callable $action): void
+    private function pagePayload(string $body): ?array
     {
-        try {
-            $action();
-            self::fail('expected the response to terminate');
-        } catch (RuntimeException $signal) {
-            self::assertSame('emitter.terminate', $signal->getMessage());
+        if (1 !== preg_match('/data-page="(.*)"><\/div>/s', $body, $matches)) {
+            return null;
         }
+
+        $page = json_decode(html_entity_decode($matches[1]), true);
+
+        return is_array($page) ? $page : null;
     }
 
-    private function controller(ResponseEmitterInterface $emitter, WidgetRepositoryInterface $repository): WidgetPageController
+    private function controller(ResponseEmitterInterface $emitter, WidgetRepositoryInterface $repository, ?Request $request = null): WidgetPageController
     {
-        $inertia = new InertiaAdapter($this->hostContext(), $emitter);
-        $service = new WidgetService($repository, $this->fixedClock('2026-07-14 09:00:00'));
+        $container = new ContainerBuilder();
+        $container->set(InertiaAdapter::class, new InertiaAdapter($this->hostContext(), $emitter));
 
-        return new WidgetPageController($inertia, $service);
+        $controller = new WidgetPageController(new WidgetService($repository, $this->fixedClock('2026-07-14 09:00:00')));
+        // A synthetic request, set before the container so the base never reads the superglobals.
+        $controller->setRequest($request ?? new Request());
+        $controller->setContainer($container);
+
+        return $controller;
     }
 
     private function hostContext(): HostComponentContextInterface
@@ -209,8 +193,8 @@ final class WidgetPageControllerTest extends TestCase
 
     private function fixedClock(string $moment): ClockInterface
     {
-        return new class($moment) implements ClockInterface {
-            public function __construct(private readonly string $moment) {}
+        return new readonly class($moment) implements ClockInterface {
+            public function __construct(private string $moment) {}
 
             public function now(): DateTimeImmutable
             {

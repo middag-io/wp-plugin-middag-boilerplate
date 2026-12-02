@@ -6,12 +6,14 @@ namespace Middag\WpBoilerplate\UI;
 
 use Middag\Ui\Block\BlockBuilder;
 use Middag\Ui\Page\PageBuilder;
-use Middag\WordPress\Http\Inertia\InertiaAdapter;
-use Middag\WordPress\Http\Security\CsrfGuard;
+use Middag\WordPress\Http\Controller\AbstractWpController;
 use Middag\WpBoilerplate\Domain\Widget\Enum\WidgetStatus;
 use Middag\WpBoilerplate\Domain\Widget\Widget;
 use Middag\WpBoilerplate\Domain\Widget\WidgetData;
 use Middag\WpBoilerplate\Domain\Widget\WidgetService;
+use Symfony\Component\HttpFoundation\RedirectResponse;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Routing\Attribute\Route;
 
 /**
  * Admin page controller for the Inertia/React surface.
@@ -22,10 +24,12 @@ use Middag\WpBoilerplate\Domain\Widget\WidgetService;
  * the decision to exercise the UI pillar in PHP rather than leaving it purely
  * transitive.
  *
- * Dispatched by the AdminRouteRegistrar → Router: GET '/' renders the list,
- * POST '/widgets' creates one — CSRF-guarded via the Inertia nonce action.
+ * Dispatched by the AdminRouteRegistrar through the WpHttpKernel: GET '/'
+ * renders the list, POST '/widgets' creates one. The registrar verifies the
+ * component nonce (sent as `X-WP-Nonce` by the SPA) before a POST reaches this
+ * class, so the action carries no CSRF code of its own.
  */
-final readonly class WidgetPageController
+final class WidgetPageController extends AbstractWpController
 {
     /**
      * Column defs matching the react lib's DenseTableColumnDef (key/label +
@@ -33,18 +37,18 @@ final readonly class WidgetPageController
      *
      * @var list<array<string, string>>
      */
-    private const COLUMNS = [
+    private const array COLUMNS = [
         ['key' => 'name', 'label' => 'Name', 'variant' => 'text'],
         ['key' => 'status', 'label' => 'Status', 'variant' => 'badge'],
         ['key' => 'created_at', 'label' => 'Created', 'variant' => 'timestamp', 'timestampFormat' => 'datetime'],
     ];
 
     public function __construct(
-        private InertiaAdapter $inertia,
-        private WidgetService $widgets,
+        private readonly WidgetService $widgets,
     ) {}
 
-    public function index(): void
+    #[Route('/', name: 'widget_index', methods: ['GET'])]
+    public function index(): Response
     {
         $rows = array_map(
             static fn (Widget $widget): array => [
@@ -74,23 +78,24 @@ final readonly class WidgetPageController
             ->build()
         ;
 
-        $this->inertia->render('Widgets/Index', ['contract' => $contract]);
+        // render() writes the Inertia response itself; the empty Response only
+        // hands control back to the registrar, which emits no body for it.
+        $this->render('Widgets/Index', ['contract' => $contract]);
+
+        return new Response();
     }
 
-    public function store(): void
+    #[Route('/widgets', name: 'widget_store', methods: ['POST'])]
+    public function store(): RedirectResponse
     {
-        // Mutating admin request: reject a missing/invalid nonce with 403 before
-        // touching the domain.
-        CsrfGuard::enforce($this->inertia->nonceAction());
-
-        $raw = $_POST['name'] ?? '';
+        $raw = $this->request?->request->get('name', '');
         $name = sanitize_text_field(is_string($raw) ? $raw : '');
 
         if ($name !== '') {
             $this->widgets->create(new WidgetData($name, WidgetStatus::Active));
         }
 
-        // Inertia-aware redirect back to the list.
-        $this->inertia->location(admin_url('admin.php?page=middag-boilerplate'));
+        // 303 so the Inertia client re-GETs the list after the POST.
+        return $this->redirect(admin_url('admin.php?page=middag-boilerplate'), Response::HTTP_SEE_OTHER);
     }
 }
