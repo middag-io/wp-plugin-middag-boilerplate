@@ -155,16 +155,16 @@
         },
         {
             "name": "middag-io/framework",
-            "version": "v2.0.0-rc.4",
+            "version": "v2.0.0-rc.7",
             "source": {
                 "type": "git",
                 "url": "https://github.com/middag-io/middag-php-framework.git",
-                "reference": "d7550a6531130de35a7a05158fb1129256c05a4b"
+                "reference": "3b7d28b3c5db3edafb5f78aedbca90a931acbdd4"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/middag-io/middag-php-framework/zipball/d7550a6531130de35a7a05158fb1129256c05a4b",
-                "reference": "d7550a6531130de35a7a05158fb1129256c05a4b",
+                "url": "https://api.github.com/repos/middag-io/middag-php-framework/zipball/3b7d28b3c5db3edafb5f78aedbca90a931acbdd4",
+                "reference": "3b7d28b3c5db3edafb5f78aedbca90a931acbdd4",
                 "shasum": ""
             },
             "require": {
@@ -172,7 +172,7 @@
                 "ext-json": "*",
                 "ext-mbstring": "*",
                 "ext-pdo": "*",
-                "middag-io/ui": "^2.0.0-rc.1",
+                "middag-io/ui": "^2.0.0-rc.5",
                 "monolog/monolog": "^3.0",
                 "nyholm/psr7": "^1.8",
                 "php": "^8.3",
@@ -245,10 +245,8 @@
             ],
             "authors": [
                 {
-                    "name": "Michael Meneses",
-                    "email": "michael@middag.io",
-                    "homepage": "https://middag.io",
-                    "role": "Lead Developer"
+                    "name": "MIDDAG",
+                    "email": "opensource@middag.io"
                 }
             ],
             "description": "MIDDAG PHP Framework — DDD kernel, container, Inertia adapter, router, form engine, and domain abstractions",
@@ -271,21 +269,21 @@
                 "security": "https://github.com/middag-io/middag-php-framework/security/policy",
                 "source": "https://github.com/middag-io/middag-php-framework"
             },
-            "time": "2026-12-02T19:11:50+00:00",
-            "published-time": "2026-12-02T19:14:04+00:00"
+            "time": "2026-12-03T03:55:26+00:00",
+            "published-time": "2026-12-03T03:56:47+00:00"
         },
         {
             "name": "middag-io/ui",
-            "version": "v2.0.0-rc.3",
+            "version": "v2.0.0-rc.5",
             "source": {
                 "type": "git",
                 "url": "https://github.com/middag-io/middag-php-ui.git",
-                "reference": "9d982b1fe9392a173488cd3f6a14a0ee6caa4541"
+                "reference": "e179d66d2c1a42f1471148e2803bd1c2683fa14d"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/middag-io/middag-php-ui/zipball/9d982b1fe9392a173488cd3f6a14a0ee6caa4541",
-                "reference": "9d982b1fe9392a173488cd3f6a14a0ee6caa4541",
+                "url": "https://api.github.com/repos/middag-io/middag-php-ui/zipball/e179d66d2c1a42f1471148e2803bd1c2683fa14d",
+                "reference": "e179d66d2c1a42f1471148e2803bd1c2683fa14d",
                 "shasum": ""
             },
             "require": {
@@ -311,10 +309,8 @@
             ],
             "authors": [
                 {
-                    "name": "Michael Meneses",
-                    "email": "michael@middag.io",
-                    "homepage": "https://middag.io",
-                    "role": "Lead Developer"
+                    "name": "MIDDAG",
+                    "email": "opensource@middag.io"
                 }
             ],
             "description": "MIDDAG UI contract builders — transport-agnostic PageContract system for contract-driven rendering",
@@ -332,21 +328,21 @@
                 "security": "https://github.com/middag-io/middag-php-ui/security/policy",
                 "source": "https://github.com/middag-io/middag-php-ui"
             },
-            "time": "2026-12-02T19:03:02+00:00",
-            "published-time": "2026-12-02T19:04:06+00:00"
+            "time": "2026-12-03T02:48:31+00:00",
+            "published-time": "2026-12-03T02:49:36+00:00"
         },
         {
             "name": "middag-io/wordpress",
-            "version": "v2.0.0-rc.2",
+            "version": "v2.0.0-rc.3",
             "source": {
                 "type": "git",
                 "url": "https://github.com/middag-io/middag-php-wordpress.git",
-                "reference": "654acdf7baa4bdc559dd170185abea3865378f26"
+                "reference": "34a67c46da3ecd7c7cbd8bdc600556ead3484836"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/middag-io/middag-php-wordpress/zipball/654acdf7baa4bdc559dd170185abea3865378f26",
-                "reference": "654acdf7baa4bdc559dd170185abea3865378f26",
+                "url": "https://api.github.com/repos/middag-io/middag-php-wordpress/zipball/34a67c46da3ecd7c7cbd8bdc600556ead3484836",
+                "reference": "34a67c46da3ecd7c7cbd8bdc600556ead3484836",
                 "shasum": ""
             },
             "require": {
@@ -402,8 +398,8 @@
                 "security": "https://github.com/middag-io/middag-php-wordpress/security/policy",
                 "source": "https://github.com/middag-io/middag-php-wordpress"
             },
-            "time": "2026-12-02T19:36:05+00:00",
-            "published-time": "2026-12-02T19:37:39+00:00"
+            "time": "2026-12-03T03:55:19+00:00",
+            "published-time": "2026-12-03T03:56:45+00:00"
         },
         {
             "name": "monolog/monolog",
