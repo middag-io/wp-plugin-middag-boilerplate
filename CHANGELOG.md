@@ -4,6 +4,17 @@ All notable changes are documented here. Versions follow [Semantic Versioning](h
 this file is maintained by [release-please](https://github.com/googleapis/release-please) from
 Conventional Commits.
 
+## [1.0.1](https://github.com/middag-io/wp-plugin-middag-boilerplate/compare/v1.0.0...v1.0.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* **deps:** bump vitest to ^4.1.12 ([6a6517b](https://github.com/middag-io/wp-plugin-middag-boilerplate/commit/6a6517b07f423af9f62235a6618051f09031db19))
+* **deps:** update vulnerable ui dev dependencies in lockfile ([5c597b6](https://github.com/middag-io/wp-plugin-middag-boilerplate/commit/5c597b6e73421d6ee2672f98f69a2203b8737efa))
+* require the plugin capability for writes and the admin page, add the required CI context and a lock npm 10 can install ([14fc79c](https://github.com/middag-io/wp-plugin-middag-boilerplate/commit/14fc79c4a2a51e5a443c49a57a75f18f06014677))
+* send the page nonce as X-WP-Nonce from the SPA and move to the current React package ([94a8b2f](https://github.com/middag-io/wp-plugin-middag-boilerplate/commit/94a8b2fd1638e1d20d5acb1f43bf1fdd05e480b4))
+* serve the admin page through the WordPress HTTP kernel and register hooks by namespace map ([1c16fe4](https://github.com/middag-io/wp-plugin-middag-boilerplate/commit/1c16fe4cddbc3b95f3c6875d135d94a33327daa6))
+
 ## [1.0.0](https://github.com/middag-io/wp-plugin-middag-boilerplate/compare/v0.1.0...v1.0.0) (2026-07-14)
 
 
