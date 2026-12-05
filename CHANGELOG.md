@@ -9,9 +9,7 @@ Conventional Commits.
 
 ### Bug Fixes
 
-* **deps:** bump vitest to ^4.1.12 ([0996a90](https://github.com/middag-io/wp-plugin-middag-boilerplate/commit/0996a905112c1d8887f8d643b4255a71c30057b5))
 * **deps:** bump vitest to ^4.1.12 ([6a6517b](https://github.com/middag-io/wp-plugin-middag-boilerplate/commit/6a6517b07f423af9f62235a6618051f09031db19))
-* **deps:** update vulnerable ui dev dependencies in lockfile ([47cbb21](https://github.com/middag-io/wp-plugin-middag-boilerplate/commit/47cbb21f40bdeea8065caaa1bb0168695330371a))
 * **deps:** update vulnerable ui dev dependencies in lockfile ([5c597b6](https://github.com/middag-io/wp-plugin-middag-boilerplate/commit/5c597b6e73421d6ee2672f98f69a2203b8737efa))
 * require the plugin capability for writes and the admin page, add the required CI context and a lock npm 10 can install ([14fc79c](https://github.com/middag-io/wp-plugin-middag-boilerplate/commit/14fc79c4a2a51e5a443c49a57a75f18f06014677))
 * send the page nonce as X-WP-Nonce from the SPA and move to the current React package ([94a8b2f](https://github.com/middag-io/wp-plugin-middag-boilerplate/commit/94a8b2fd1638e1d20d5acb1f43bf1fdd05e480b4))
