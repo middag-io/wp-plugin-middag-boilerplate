@@ -12,7 +12,98 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# The runtime allowlist of the OSS purity check, shared by the purity job and
+# by the red-fixture job, so both read one list. The packages are the runtime
+# closure of the committed composer.lock. WordPress's own classes and
+# functions are global names, which the check never reads. The one namespace
+# listed is OptionalVendor, the example third-party plugin of
+# src/Integration/OptionalVendor: it is not a Composer package, and the
+# plugin touches it only behind the vendor guard of OptionalVendorHooks.
+env:
+  PURITY_ALLOWED_NAMESPACES: OptionalVendor
+  PURITY_ALLOWED_PACKAGES: |
+    composer/installers
+    middag-io/framework
+    middag-io/ui
+    middag-io/wordpress
+    monolog/monolog
+    nyholm/psr7
+    psr/*
+    symfony/*
+
 jobs:
+  # OSS purity by allowlist: composer.json, the runtime packages of the
+  # committed composer.lock and every import under src/ must be the plugin's
+  # own, PHP core or an allowed package.
+  purity:
+    name: OSS purity (allowlist)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: middag-io/actions/php-oss-purity-check@78f8c08a49a9afeb014fe1e3f9e2596f3c5fda1f # php-oss-purity-check-v1.0.0
+        with:
+          allowed-packages: ${{ env.PURITY_ALLOWED_PACKAGES }}
+          allowed-namespaces: ${{ env.PURITY_ALLOWED_NAMESPACES }}
+          source-directories: src
+
+  # Proves that the purity gate fails: the scanner of the php-oss-purity-check
+  # action, at the same commit as the purity job, runs with the same allowlist
+  # on tests/fixtures/purity-outside-allowlist, a package that requires and
+  # imports the Moodle adapter. The job passes only when the gate exits 1 and
+  # reports both hits.
+  purity-red-fixture:
+    name: OSS purity gate fails outside the allowlist
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check out the purity gate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: middag-io/actions
+          ref: 78f8c08a49a9afeb014fe1e3f9e2596f3c5fda1f # php-oss-purity-check-v1.0.0
+          path: .purity-gate
+          persist-credentials: false
+
+      - name: Run the gate on the fixture and expect it to fail
+        run: |
+          set +e
+          python3 -I .purity-gate/php-oss-purity-check/scripts/check.py run \
+            --workspace="$GITHUB_WORKSPACE" \
+            --path=tests/fixtures/purity-outside-allowlist \
+            --allowed-packages="$PURITY_ALLOWED_PACKAGES" \
+            --allowed-namespaces="$PURITY_ALLOWED_NAMESPACES" \
+            --source-directories=src \
+            --github-output=/dev/null \
+            --summary-file=/dev/null > gate.log 2>&1
+          status=$?
+          set -e
+          cat gate.log
+          if [ "$status" -ne 1 ]; then
+            echo "::error::the purity gate exited ${status} on the fixture; it must fail (1)"
+            exit 1
+          fi
+          grep -F 'composer.json:' gate.log | grep -F 'middag-io/moodle' > /dev/null \
+            || { echo "::error::the gate did not report the Moodle adapter require"; exit 1; }
+          grep -F 'src/LateralCoupling.php:' gate.log | grep -F 'Middag\Moodle\Runtime\Kernel' > /dev/null \
+            || { echo "::error::the gate did not report the Moodle adapter import"; exit 1; }
+          if grep -F 'Psr\Log' gate.log > /dev/null; then
+            echo "::error::the gate reported the allowed PSR import"
+            exit 1
+          fi
+          echo "The purity gate failed on the fixture, as expected."
+
   php:
     name: PHP (composer check + test)
     runs-on: ubuntu-latest
@@ -29,15 +120,6 @@ jobs:
       # no MIDDAG credential, proving the boilerplate is externally installable.
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
-
-      - name: OSS boundary — TIER A purity
-        run: |
-          if grep -rnE 'Middag\\(Core|Licensing)\\' src/; then
-            echo "::error::TIER A violation — src/ imports a proprietary namespace"; exit 1
-          fi
-          if grep -qE '"middag-io/(core|licensing)"' composer.json; then
-            echo "::error::TIER A violation — composer.json requires a proprietary package"; exit 1
-          fi
 
       - name: Quality gate (cs-fixer + rector + phpstan)
         run: composer check

@@ -26,8 +26,7 @@ token across the tree, renames the main file, normalizes code style, and then
 DELETES ITSELF so the new project carries no scaffolding residue. The OSS library
 dependencies are left intact — the generated plugin keeps consuming them.
 
-Cloned the repo or used GitHub's **Use this template** instead? Run the same
-initializer by hand:
+Cloned the repo? Run the same initializer by hand:
 
 ```bash
 composer install
