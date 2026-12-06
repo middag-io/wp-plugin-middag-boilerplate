@@ -110,7 +110,7 @@ final class RouteTableAndMethodNotAllowedTest extends TestCase
         self::assertInstanceOf(AdminPageFallback::class, $fallback);
     }
 
-    public function testTheFallbackRendersA404WithALinkToTheWidgetList(): void
+    public function testTheFallbackRendersA404WithALinkToThePageBase(): void
     {
         KernelHarness::$options['siteurl'] = 'https://example.test';
         stubs([
@@ -119,12 +119,12 @@ final class RouteTableAndMethodNotAllowedTest extends TestCase
             'admin_url' => static fn (string $path = ''): string => 'https://example.test/wp-admin/' . $path,
         ]);
 
-        $response = (new AdminPageFallback($this->router))->render(Kernel::COMPONENT, '/nothing-here', Request::create('/nothing-here'));
+        $response = (new AdminPageFallback())->render(Kernel::COMPONENT, '/nothing-here', Request::create('/nothing-here'));
 
         self::assertSame(404, $response->getStatusCode());
         self::assertFalse($response->headers->has('Allow'));
         self::assertStringContainsString('This page does not exist.', (string) $response->getContent());
-        self::assertStringContainsString('href="https://example.test/wp-admin/admin.php?page=middag-boilerplate&amp;route=%2F"', (string) $response->getContent());
+        self::assertStringContainsString('href="https://example.test/wp-admin/admin.php?page=middag-boilerplate"', (string) $response->getContent());
     }
 
     /**
