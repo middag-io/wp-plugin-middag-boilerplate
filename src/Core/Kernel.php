@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace Middag\WpBoilerplate\Core;
 
 use Middag\Framework\Bus\DependencyInjection\MessengerOptions;
-use Middag\Framework\Http\HttpKernelFactory;
-use Middag\Framework\Kernel\Contract\HostComponentContextInterface;
 use Middag\Framework\Kernel\ServiceDiscovery;
 use Middag\WordPress\Admin\AdminRouteRegistrar;
 use Middag\WordPress\Admin\MenuPage;
@@ -17,7 +15,6 @@ use Middag\WordPress\Definition\PostTypeDefinition;
 use Middag\WordPress\Http\Auth\WpSessionAuthenticator;
 use Middag\WordPress\Http\Contract\RequestAuthenticatorInterface;
 use Middag\WordPress\Http\Contract\ResponseEmitterInterface;
-use Middag\WordPress\Http\Contract\RouterInterface;
 use Middag\WordPress\Http\PhpSapiEmitter;
 use Middag\WordPress\Http\Routing\RestRouteRegistrar;
 use Middag\WordPress\Http\Routing\WpRouter;
@@ -29,13 +26,10 @@ use Middag\WordPress\Security\WpCapabilityMap;
 use Middag\WpBoilerplate\Api\V1\WidgetController;
 use Middag\WpBoilerplate\Domain\Widget\SyncWidgetsService;
 use Middag\WpBoilerplate\Domain\Widget\WidgetSchema;
-use Middag\WpBoilerplate\UI\AdminPageFallback;
 use Middag\WpBoilerplate\UI\WidgetPageController;
 use Middag\WpBoilerplate\WordPress\Settings\WidgetSettings;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
-use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
-use Symfony\Component\Routing\RouteCollection;
 use wpdb;
 
 /**
@@ -154,18 +148,17 @@ final class Kernel extends WpKernel
     }
 
     /**
-     * The ids the WordPress callbacks of {@see wire()} read by id.
+     * The ids the WordPress callbacks of {@see wire()} read by id. The
+     * library already lists its own (`AdminRouteRegistrar`, `WpRouter`).
      */
     protected static function hostEntries(): array
     {
         return [
-            AdminRouteRegistrar::class,
             CronRegistrar::class,
             RestRouteRegistrar::class,
             SyncWidgetsService::class,
             WidgetPageController::class,
             WidgetSettings::class,
-            WpRouter::class,
         ];
     }
 
@@ -180,44 +173,17 @@ final class Kernel extends WpKernel
             ->setAutowired(true)
         ;
 
-        // TODO(wordpress rc.5): the admin wiring below (router, route
-        // collection, emitter, AdminRouteRegistrar) and the admin_init call
-        // of handleInertiaRequest() in wire() are an rc.4-only workaround:
-        // rc.4 does not wire the admin surface itself. From rc.5 on the
-        // library registers AdminRouteRegistrar with its own arguments and
-        // refuses a product definition of it, so this block is removed, and
-        // AdminPageFallback and NonceSharedProps are revisited, when the
-        // plugin moves to rc.5. composer.lock pins rc.4 until then.
-        //
-        // One route collection for the admin surface: the router's. The
-        // kernel's RouterListener reads RouteCollection, so it is bound to the
-        // collection the router fills, and the admin registrar matches the
-        // same object.
-        $builder->register(WpRouter::class, WpRouter::class);
-        $builder->setAlias(RouterInterface::class, WpRouter::class);
-        // Controllers generate URLs by route name through the same router.
+        // Controllers generate URLs by route name through the library's
+        // router, which holds the admin routes. The library registers the
+        // router, its route collection and the admin entry
+        // (AdminRouteRegistrar) itself; it binds no UrlGeneratorInterface.
         $builder->setAlias(UrlGeneratorInterface::class, WpRouter::class);
-        $builder->register(RouteCollection::class, RouteCollection::class)
-            ->setFactory([new Reference(WpRouter::class), 'getRoutes'])
-        ;
 
         // TODO(wordpress rc.5): delete this binding. middag-io/wordpress
         // 2.0.0-rc.4 binds no ResponseEmitterInterface, so the plugin names
         // the library's @internal PhpSapiEmitter here as a stopgap; rc.5 binds
         // it itself. Do not copy this line into a product.
         $builder->register(ResponseEmitterInterface::class, PhpSapiEmitter::class);
-
-        // The admin surface dispatches through the product's HTTP kernel; a
-        // path or method no route answers goes to the fallback.
-        $builder->register(AdminRouteRegistrar::class, AdminRouteRegistrar::class)
-            ->setArguments([
-                new Reference(HostComponentContextInterface::class),
-                new Reference(WpRouter::class),
-                new Reference(HttpKernelFactory::KERNEL_ID),
-                new Reference(ResponseEmitterInterface::class),
-                new Reference(AdminPageFallback::class),
-            ])
-        ;
 
         $builder->register(RestRouteRegistrar::class, RestRouteRegistrar::class)->setAutowired(true);
         $builder->register(CronRegistrar::class, CronRegistrar::class)->setAutowired(true);
@@ -302,7 +268,7 @@ final class Kernel extends WpKernel
             }
 
             $router->scanAnnotations(self::container(), WidgetPageController::class);
-            $admin->register(new MenuPage('MIDDAG Boilerplate', 'MIDDAG Boilerplate', self::MANAGE_CAPABILITY, 'dashicons-screenoptions'), []);
+            $admin->register(new MenuPage('MIDDAG Boilerplate', 'MIDDAG Boilerplate', self::MANAGE_KEY, 'dashicons-screenoptions'), []);
 
             // A native Settings API page under the same menu: the plugin is
             // not only Inertia.
@@ -316,19 +282,17 @@ final class Kernel extends WpKernel
             );
         });
 
-        // The Inertia XHR of the admin page is answered on admin_init, before
-        // WordPress prints the admin shell. TODO(wordpress rc.5): rc.4-only,
-        // see services(); rc.5 answers it inside the library.
         $this->on('admin_init', static function (): void {
             $settings = self::get(WidgetSettings::class);
             if ($settings instanceof WidgetSettings) {
                 $settings->register();
             }
 
-            $admin = self::get(AdminRouteRegistrar::class);
-            if ($admin instanceof AdminRouteRegistrar) {
-                $admin->handleInertiaRequest();
-            }
+            // The admin entry: on admin.php with this plugin's page, the
+            // library matches the request, asks the kernel's access gate,
+            // runs the route and emits its response before WordPress prints
+            // the admin shell. On any other admin request it does nothing.
+            self::handle();
         });
 
         $this->on('admin_enqueue_scripts', static function (string $hookSuffix): void {

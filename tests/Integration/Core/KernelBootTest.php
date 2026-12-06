@@ -19,6 +19,7 @@ use Middag\WpBoilerplate\UI\WidgetPageController;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
 
+use function Brain\Monkey\Functions\stubs;
 use function Brain\Monkey\setUp;
 use function Brain\Monkey\tearDown;
 
@@ -54,7 +55,8 @@ final class KernelBootTest extends TestCase
         self::assertInstanceOf(SyncWidgetsService::class, Kernel::get(SyncWidgetsService::class));
         self::assertInstanceOf(WidgetPageController::class, Kernel::get(WidgetPageController::class));
 
-        // The explicit definitions of services() and the framework's kernel.
+        // The library's admin entry, the explicit definitions of services()
+        // and the framework's kernel.
         self::assertInstanceOf(AdminRouteRegistrar::class, Kernel::get(AdminRouteRegistrar::class));
         self::assertInstanceOf(RestRouteRegistrar::class, Kernel::get(RestRouteRegistrar::class));
         self::assertInstanceOf(HttpKernelInterface::class, Kernel::get(HttpKernelFactory::KERNEL_ID));
@@ -88,6 +90,39 @@ final class KernelBootTest extends TestCase
         foreach (['init', 'rest_api_init', 'admin_menu', 'admin_init', 'admin_enqueue_scripts'] as $hook) {
             self::assertCount(1, KernelHarness::actionCallbacks($hook), $hook);
         }
+    }
+
+    public function testTheAdminMenuCarriesTheMappedCapabilityOfTheManageKey(): void
+    {
+        /** @var list<string> $capabilities */
+        $capabilities = [];
+        stubs([
+            '__' => static fn (string $text): string => $text,
+            'add_menu_page' => static function (string $pageTitle, string $menuTitle, string $capability, string $slug) use (&$capabilities): string {
+                $capabilities[$slug] = $capability;
+
+                return 'toplevel_page_' . $slug;
+            },
+            'add_submenu_page' => static function (string $parent, string $pageTitle, string $menuTitle, string $capability, string $slug) use (&$capabilities): string {
+                $capabilities[$slug] = $capability;
+
+                return $parent . '_page_' . $slug;
+            },
+        ]);
+
+        KernelHarness::boot();
+
+        foreach (KernelHarness::actionCallbacks('admin_menu') as $callback) {
+            $callback();
+        }
+
+        // The page names the domain key; the library's admin entry gives the
+        // menu the WordPress capability the kernel's capability map maps it to.
+        self::assertSame(Kernel::MANAGE_CAPABILITY, $capabilities[Kernel::COMPONENT] ?? null);
+
+        $admin = Kernel::get(AdminRouteRegistrar::class);
+        self::assertInstanceOf(AdminRouteRegistrar::class, $admin);
+        self::assertSame(['toplevel_page_' . Kernel::COMPONENT], $admin->pageHookSuffixes());
     }
 
     public function testTheOptionalVendorGlueIsNotAService(): void
