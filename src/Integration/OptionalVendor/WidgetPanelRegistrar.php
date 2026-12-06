@@ -13,8 +13,7 @@ use OptionalVendor\Widgets\PanelRegistry;
  * so the analysed {@see OptionalVendorHooks}
  * never has to reference a class whose parent is absent.
  *
- * Despite the 'Registrar' discovery suffix it is NOT auto-registered: it sits
- * under the ignored `OptionalVendor/` dir. It is `new`-ed by hand by the hook,
+ * It is NOT a service: it sits under the excluded `OptionalVendor/` dir. It is `new`-ed by hand by the hook,
  * inside the vendor guard, so touching the vendor symbols here is safe.
  */
 final readonly class WidgetPanelRegistrar

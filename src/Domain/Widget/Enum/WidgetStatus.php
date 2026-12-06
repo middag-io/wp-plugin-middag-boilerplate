@@ -9,8 +9,7 @@ use Middag\WpBoilerplate\Domain\Widget\Widget;
 /**
  * Lifecycle state of a {@see Widget}.
  *
- * Lives under Enum/ so the framework ServiceProvider skips it during discovery
- * (it is a value, not a service).
+ * A value, not a service: service discovery skips enums.
  */
 enum WidgetStatus: string
 {

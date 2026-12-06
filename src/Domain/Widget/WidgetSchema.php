@@ -16,9 +16,12 @@ use Middag\Framework\Database\Attribute\Table;
  * Mirrors the Moodle sibling (moodle-local_middagboilerplate's schema class) in
  * spirit: the shape of the table lives in attributes, read by the framework's
  * SchemaAttributeReader → SchemaBuilder. The table name is the LOGICAL name;
- * the wpdb connection adapter prefixes it ($wpdb->prefix) at build time.
+ * the adapter prefixes it with the site prefix and the plugin's table prefix
+ * (`wp_` + `mdgbp_` + `widget`). The kernel lists this class in
+ * `schemaClasses()` and creates or upgrades the table on activation and at
+ * boot, keyed by the schema version.
  */
-#[Table('mdgbp_widget')]
+#[Table('widget')]
 #[Column('id', 'bigint', notnull: true, sequence: true)]
 #[Column('name', 'char', length: 191, notnull: true)]
 #[Column('status', 'char', length: 20, notnull: true, default: 'draft')]

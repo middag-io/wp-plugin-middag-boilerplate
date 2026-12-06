@@ -7,7 +7,7 @@ parameters:
     # plugin that ships no stub, so PHPStan cannot resolve the parent. Exclude it
     # from analysis (the classes stay scanned for reference resolution and are
     # only ever instantiated behind a runtime guard). Mirror of
-    # AppServiceProvider::IGNORE_DIRS — the two must list the same dir.
+    # the exclude globs of Kernel::moduleDirectories() — the two must list the same dir.
     excludePaths:
         analyse:
             - src/Integration/OptionalVendor

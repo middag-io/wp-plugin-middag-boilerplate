@@ -6,9 +6,10 @@ export const NONCE_HEADER = 'X-WP-Nonce';
 /**
  * Send the page's CSRF nonce on every Inertia request.
  *
- * The PHP InertiaAdapter shares the nonce as the `csrf_token` prop, and the
- * admin route registrar refuses a POST/PUT/PATCH/DELETE that does not echo it
- * back in `X-WP-Nonce`. The nonce is read from the first page object (the
+ * The plugin shares the nonce as the `wpNonce` prop (the framework's
+ * `csrfToken` prop wins when the page carries it), and the kernel's access
+ * gate refuses a POST/PUT/PATCH/DELETE that does not echo it back in
+ * `X-WP-Nonce`. The nonce is read from the first page object (the
  * mount node's `data-page`) and refreshed on every navigation.
  */
 export function installNonceHeader(mount: HTMLElement | null): void {
@@ -46,7 +47,7 @@ export function nonceOf(page: unknown): string {
   }
 
   const props = (page as { props?: Record<string, unknown> }).props;
-  const token = props?.csrf_token;
+  const token = props?.csrfToken ?? props?.wpNonce;
 
   return typeof token === 'string' ? token : '';
 }

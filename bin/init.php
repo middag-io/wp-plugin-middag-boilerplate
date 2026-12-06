@@ -7,7 +7,7 @@ declare(strict_types=1);
  *
  * Runs automatically after `composer create-project middag-io/wp-boilerplate
  * my-plugin` (wired as `post-create-project-cmd`), or by hand via
- * `composer init-plugin` when the boilerplate was cloned / "Use this template".
+ * `composer init-plugin` when the boilerplate was cloned or copied.
  *
  * It rewrites the boilerplate's six identity tokens across every tracked source
  * file, renames the main plugin file, and then DELETES ITSELF so the new project
@@ -71,14 +71,18 @@ const SKIP_FILES = ['composer.lock', 'ui/package-lock.json', 'bin/init.php'];
 const EXAMPLE_PATHS = [
     'src/Domain/Widget',
     'src/Api/V1/WidgetController.php',
-    'src/UI',
+    'src/UI/WidgetPageController.php',
+    'src/UI/Dto',
     'src/Integration',
     'src/WordPress/Repository/WidgetRepository.php',
     'src/WordPress/Persistence/WidgetMapper.php',
-    'src/WordPress/Schema/SchemaInstaller.php',
     'src/WordPress/Settings/WidgetSettings.php',
     'src/WordPress/Hook/DemoHooks.php',
     'src/WordPress/Hook/OptionalVendorHooks.php',
+    'src/WordPress/Listener',
+    'tests/Integration/Api/V1',
+    'tests/Integration/UI',
+    'tests/Integration/WordPress',
     'tests/Unit/Domain/Widget',
     'tests/Unit/Integration',
     'tests/Unit/WordPress',
@@ -455,8 +459,12 @@ if ($flags['minimal']) {
         }
         out("  removed        {$rel}");
     }
-    out('  NOTE: with --minimal you must trim src/Core/Plugin.php and the UI entry');
-    out('        to stop referencing the removed example classes.');
+    out('  NOTE: with --minimal you must trim src/Core/Kernel.php (hostEntries(),');
+    out('        services() and wire()) and the UI entry to stop referencing the');
+    out('        removed example classes. src/UI/AdminPageFallback.php and');
+    out('        src/UI/NonceSharedProps.php are kept: they belong to the admin');
+    out('        page (its 404 fallback, which names no route, and its nonce), not');
+    out('        to the example domain.');
 }
 
 // Renaming the namespace shortens/re-sorts the plugin's own `use` imports, so

@@ -48,6 +48,7 @@ namespace Middag\WpBoilerplate\Tests\Unit\Integration\OptionalVendor {
     use PHPUnit\Framework\Attributes\CoversClass;
     use PHPUnit\Framework\TestCase;
     use Psr\Clock\ClockInterface;
+    use Symfony\Component\EventDispatcher\EventDispatcher;
 
     #[CoversClass(WidgetPanelExtension::class)]
     #[CoversClass(WidgetPanelRegistrar::class)]
@@ -125,7 +126,7 @@ namespace Middag\WpBoilerplate\Tests\Unit\Integration\OptionalVendor {
                 }
             };
 
-            return new WidgetService($repository, $clock);
+            return new WidgetService($repository, $clock, new EventDispatcher());
         }
     }
 }

@@ -21,7 +21,7 @@
 
 declare(strict_types=1);
 
-use Middag\WpBoilerplate\Core\Plugin;
+use Middag\WpBoilerplate\Core\Kernel;
 
 // Block direct file access — WordPress defines ABSPATH when it loads a plugin.
 if (!defined('ABSPATH')) {
@@ -30,13 +30,9 @@ if (!defined('ABSPATH')) {
 
 const MIDDAG_BOILERPLATE_VERSION = '1.0.0'; // x-release-please-version
 
-define('MIDDAG_BOILERPLATE_FILE', __FILE__);
-define('MIDDAG_BOILERPLATE_PATH', plugin_dir_path(__FILE__));
-define('MIDDAG_BOILERPLATE_URL', plugin_dir_url(__FILE__));
-
 // Composer autoloader. On a distributed build this is always present; guard it
 // so a source checkout without `composer install` fails loud, not fatal-silent.
-$middagBoilerplateAutoload = MIDDAG_BOILERPLATE_PATH . 'vendor/autoload.php';
+$middagBoilerplateAutoload = __DIR__ . '/vendor/autoload.php';
 if (!is_file($middagBoilerplateAutoload)) {
     add_action('admin_notices', static function (): void {
         echo '<div class="notice notice-error"><p>';
@@ -49,12 +45,13 @@ if (!is_file($middagBoilerplateAutoload)) {
 
 require $middagBoilerplateAutoload;
 
-// Lifecycle: create the widget table on activation, clean up on deactivation.
-register_activation_hook(__FILE__, [Plugin::class, 'activate']);
-register_deactivation_hook(__FILE__, [Plugin::class, 'deactivate']);
+// Lifecycle: activation brings the schema up to date and grants the
+// capabilities; deactivation clears the container dump, the scheduled sync and
+// the capabilities. Neither builds the container.
+register_activation_hook(__FILE__, [Kernel::class, 'activate']);
+register_deactivation_hook(__FILE__, [Kernel::class, 'deactivatePlugin']);
 
-// Boot on plugins_loaded (never at file scope) so the container is built after
-// WordPress and every other plugin's classes are available.
-add_action('plugins_loaded', static function (): void {
-    Plugin::boot(MIDDAG_BOILERPLATE_FILE);
-});
+// Boot on plugins_loaded, never at file scope, so the container is built after
+// WordPress and every other plugin's classes are available. A failed boot
+// leaves the plugin inert and shows an administrator notice.
+add_action('plugins_loaded', [Kernel::class, 'init']);

@@ -11,8 +11,8 @@ use Middag\WpBoilerplate\WordPress\Repository\WidgetRepository;
 
 /**
  * Hydrates/dehydrates {@see Widget} across the persistence seam so the entity
- * stays ignorant of storage. Auto-discovered ('Mapper' suffix) and injected
- * into {@see WidgetRepository}.
+ * stays ignorant of storage. A discovered service, injected into
+ * {@see WidgetRepository}.
  *
  * @implements MapperInterface<Widget>
  */

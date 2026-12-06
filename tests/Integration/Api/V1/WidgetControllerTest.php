@@ -94,6 +94,7 @@ namespace Middag\WpBoilerplate\Tests\Integration\Api\V1 {
     use PHPUnit\Framework\Attributes\CoversClass;
     use PHPUnit\Framework\TestCase;
     use Psr\Clock\ClockInterface;
+    use Symfony\Component\EventDispatcher\EventDispatcher;
     use WP_REST_Request;
     use WP_REST_Response;
 
@@ -133,7 +134,7 @@ namespace Middag\WpBoilerplate\Tests\Integration\Api\V1 {
             $this->repository = $this->repository();
             $this->controller = new WidgetController(
                 $this->createStub(RequestAuthenticatorInterface::class),
-                new WidgetService($this->repository, $this->fixedClock('2026-07-14 09:00:00')),
+                new WidgetService($this->repository, $this->fixedClock('2026-07-14 09:00:00'), new EventDispatcher()),
             );
         }
 
@@ -217,6 +218,7 @@ namespace Middag\WpBoilerplate\Tests\Integration\Api\V1 {
                             return new DateTimeImmutable();
                         }
                     },
+                    new EventDispatcher(),
                 ));
             };
 

@@ -7,7 +7,7 @@ namespace Middag\WpBoilerplate\Api\V1;
 use Middag\WordPress\Http\Contract\RequestAuthenticatorInterface;
 use Middag\WordPress\Http\Controller\AbstractWpRestController;
 use Middag\WordPress\Http\Response\RestResponse;
-use Middag\WpBoilerplate\Core\Plugin;
+use Middag\WpBoilerplate\Core\Kernel;
 use Middag\WpBoilerplate\Domain\Widget\Enum\WidgetStatus;
 use Middag\WpBoilerplate\Domain\Widget\Widget;
 use Middag\WpBoilerplate\Domain\Widget\WidgetData;
@@ -63,7 +63,7 @@ final class WidgetController extends AbstractWpRestController
         }
 
         $user = $this->getUser($request);
-        if ($user instanceof WP_User && user_can($user, Plugin::MANAGE_CAPABILITY)) {
+        if ($user instanceof WP_User && user_can($user, Kernel::MANAGE_CAPABILITY)) {
             return true;
         }
 

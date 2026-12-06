@@ -6,18 +6,15 @@ namespace Middag\WpBoilerplate\Integration\RemoteCatalog;
 
 use Middag\Framework\Exception\MiddagInfrastructureException;
 use Middag\WordPress\Http\Client\HttpClient;
-use Middag\WpBoilerplate\Core\AppServiceProvider;
 
 /**
  * The concrete transport — talks to the remote catalog over the WordPress HTTP
  * API via the wp-adapter's {@see HttpClient} (NO third-party SDK: the client
  * respects the site's HTTP stack, proxy and filters).
  *
- * Load-bearing wiring note: the `Client` short name is NOT a discovery suffix,
- * so this class is bound BY HAND in {@see AppServiceProvider}
- * and its interface aliased there. Its config collaborator (the discovered
- * {@see RemoteCatalogConfigResolver}) is autowired, so the rest of the graph
- * resolves by convention.
+ * A discovered service: discovery aliases {@see RemoteCatalogClientInterface}
+ * to it (its only implementation) and autowires its config collaborator, the
+ * {@see RemoteCatalogConfigResolver}.
  *
  * Never throws: transport/JSON failures are caught and degrade to an empty
  * result, honouring the {@see RemoteCatalogClientInterface} contract.

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Middag\WpBoilerplate\Tests\Integration\WordPress\Hook;
 
 use DateTimeImmutable;
+use Middag\Framework\Kernel\Manager\HookManager;
 use Middag\WpBoilerplate\Domain\Widget\Contract\WidgetRepositoryInterface;
 use Middag\WpBoilerplate\Domain\Widget\Enum\WidgetStatus;
 use Middag\WpBoilerplate\Domain\Widget\Widget;
@@ -13,6 +14,7 @@ use Middag\WpBoilerplate\WordPress\Hook\DemoHooks;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Psr\Clock\ClockInterface;
+use Symfony\Component\EventDispatcher\EventDispatcher;
 
 use function Brain\Monkey\Functions\when;
 use function Brain\Monkey\setUp;
@@ -43,7 +45,7 @@ final class DemoHooksTest extends TestCase
             $registered[] = [$hook, $callback];
         });
 
-        $hooks->register();
+        $hooks->register(new HookManager());
 
         self::assertSame([['middag_boilerplate/active_widget_count', [$hooks, 'activeWidgetCount']]], $registered);
     }
@@ -74,7 +76,7 @@ final class DemoHooksTest extends TestCase
 
     private function hooks(Widget ...$active): DemoHooks
     {
-        return new DemoHooks(new WidgetService($this->repository($active), $this->clock()));
+        return new DemoHooks(new WidgetService($this->repository($active), $this->clock(), new EventDispatcher()));
     }
 
     private function widget(string $name): Widget

@@ -4,23 +4,25 @@ declare(strict_types=1);
 
 namespace Middag\WpBoilerplate\WordPress\Hook;
 
-use Middag\WordPress\Hook\Contract\HookInterface;
-use Middag\WordPress\Hook\HookRegistrar;
+use Middag\Framework\Kernel\Contract\HookManagerInterface;
+use Middag\Framework\Kernel\Contract\HookRegisterInterface;
 use Middag\WpBoilerplate\Domain\Widget\WidgetService;
 
 /**
- * Demonstrates the hook seam: a class (not scattered add_action calls) that the
- * {@see HookRegistrar} discovers by its 'Hooks' suffix and
- * resolves from the container — so a hook can take constructor dependencies.
+ * A hook class: WordPress filters and actions live in a class, not in
+ * scattered add_action calls. It implements the framework's
+ * {@see HookRegisterInterface}, so discovery makes it a service, the
+ * autoconfiguration tags it and the kernel calls {@see register()} at boot.
+ * Its collaborators come by constructor injection.
  *
  * Here it exposes the active-widget count as a WordPress filter backed by the
  * injected domain service.
  */
-final readonly class DemoHooks implements HookInterface
+final readonly class DemoHooks implements HookRegisterInterface
 {
     public function __construct(private WidgetService $widgets) {}
 
-    public function register(): void
+    public function register(HookManagerInterface $hooks): void
     {
         add_filter('middag_boilerplate/active_widget_count', [$this, 'activeWidgetCount']);
     }
