@@ -6,7 +6,6 @@ namespace Middag\WpBoilerplate\WordPress\Hook;
 
 use Middag\Framework\Kernel\Contract\HookManagerInterface;
 use Middag\Framework\Kernel\Contract\HookRegisterInterface;
-use Middag\WordPress\Support\HookSupport;
 use Middag\WpBoilerplate\Domain\Widget\WidgetService;
 
 /**
@@ -25,7 +24,7 @@ final readonly class DemoHooks implements HookRegisterInterface
 
     public function register(HookManagerInterface $hooks): void
     {
-        HookSupport::addFilter('middag_boilerplate/active_widget_count', [$this, 'activeWidgetCount']);
+        add_filter('middag_boilerplate/active_widget_count', [$this, 'activeWidgetCount']);
     }
 
     public function activeWidgetCount(mixed $value = 0): int

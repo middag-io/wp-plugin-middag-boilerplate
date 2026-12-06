@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Middag\WpBoilerplate\WordPress\Listener;
 
 use Middag\Framework\Kernel\Contract\HookManagerInterface;
-use Middag\WordPress\Support\HookSupport;
 use Middag\WpBoilerplate\Domain\Widget\Event\WidgetCreated;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 
@@ -36,6 +35,6 @@ final readonly class AnnounceWidgetCreated
     {
         $this->hooks->doAction(self::STRING_HOOK, $event->widget);
 
-        HookSupport::doAction(self::WORDPRESS_HOOK, $event->widget->toArray());
+        do_action(self::WORDPRESS_HOOK, $event->widget->toArray());
     }
 }
