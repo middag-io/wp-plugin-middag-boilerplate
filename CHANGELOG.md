@@ -20,9 +20,7 @@ Conventional Commits.
 ### Bug Fixes
 
 * build the settings page registrar without the library's internal SettingsRegistrar ([0e0087d](https://github.com/middag-io/wp-plugin-middag-boilerplate/commit/0e0087d151968f86e426aed21440364da7efac5d))
-* **deps:** bump vitest to ^4.1.12 ([0996a90](https://github.com/middag-io/wp-plugin-middag-boilerplate/commit/0996a905112c1d8887f8d643b4255a71c30057b5))
 * **deps:** bump vitest to ^4.1.12 ([6a6517b](https://github.com/middag-io/wp-plugin-middag-boilerplate/commit/6a6517b07f423af9f62235a6618051f09031db19))
-* **deps:** update vulnerable ui dev dependencies in lockfile ([47cbb21](https://github.com/middag-io/wp-plugin-middag-boilerplate/commit/47cbb21f40bdeea8065caaa1bb0168695330371a))
 * **deps:** update vulnerable ui dev dependencies in lockfile ([5c597b6](https://github.com/middag-io/wp-plugin-middag-boilerplate/commit/5c597b6e73421d6ee2672f98f69a2203b8737efa))
 * hook examples call add_filter and do_action, not the library's internal HookSupport ([b221cbc](https://github.com/middag-io/wp-plugin-middag-boilerplate/commit/b221cbc43cf31650e12e5698edf3c6d99c429ab4))
 * init --minimal removes the listener example and keeps the admin infrastructure under src/UI ([9882d6a](https://github.com/middag-io/wp-plugin-middag-boilerplate/commit/9882d6a9de8639a0cc8203fcf4f285b2d646a604))
