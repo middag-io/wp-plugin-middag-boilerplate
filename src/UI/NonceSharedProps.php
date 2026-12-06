@@ -19,8 +19,12 @@ use Symfony\Component\HttpFoundation\Request;
  * Discovery makes this class a service and the autoconfiguration hands it to
  * the Inertia request listener.
  *
- * TODO(wordpress rc.5): part of the rc.4-only admin wiring of
- * Kernel::services(); revisit when the library wires the admin surface.
+ * Why the plugin shares it itself: the framework's own `csrfToken` prop is
+ * written by its CsrfTokenShareListener, which the framework registers only
+ * with its session composition. middag-io/wordpress 2.0.0-rc.5 binds no
+ * session, so on WordPress no `csrfToken` reaches the page and this provider
+ * is the one that hands the client its token. Once the adapter shares
+ * `csrfToken`, the SPA reads that prop and this class goes.
  */
 final readonly class NonceSharedProps implements SharedPropsProviderInterface
 {
