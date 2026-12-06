@@ -93,7 +93,11 @@ final class WidgetPageController extends AbstractWpController
     {
         $this->widgets->create(new WidgetData(sanitize_text_field($input->name), WidgetStatus::Active));
 
-        // 303 so the Inertia client re-GETs the list after the POST.
-        return $this->redirect(admin_url('admin.php?page=middag-boilerplate'), Response::HTTP_SEE_OTHER);
+        // The router generates the route path; the admin page carries it in
+        // its `route` argument. 303 so the Inertia client re-GETs the list.
+        return $this->redirect(
+            admin_url('admin.php?page=' . Kernel::COMPONENT . '&route=' . rawurlencode($this->generateUrl('widget_index'))),
+            Response::HTTP_SEE_OTHER,
+        );
     }
 }

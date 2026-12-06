@@ -34,6 +34,7 @@ use Middag\WpBoilerplate\UI\WidgetPageController;
 use Middag\WpBoilerplate\WordPress\Settings\WidgetSettings;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Reference;
+use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Routing\RouteCollection;
 use wpdb;
 
@@ -185,6 +186,8 @@ final class Kernel extends WpKernel
         // same object.
         $builder->register(WpRouter::class, WpRouter::class);
         $builder->setAlias(RouterInterface::class, WpRouter::class);
+        // Controllers generate URLs by route name through the same router.
+        $builder->setAlias(UrlGeneratorInterface::class, WpRouter::class);
         $builder->register(RouteCollection::class, RouteCollection::class)
             ->setFactory([new Reference(WpRouter::class), 'getRoutes'])
         ;

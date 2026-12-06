@@ -94,6 +94,12 @@ final class WidgetStoreMapRequestPayloadTest extends TestCase
 
         self::assertSame(Response::HTTP_SEE_OTHER, $response->getStatusCode());
         self::assertSame(["O'Brien"], $this->storedNames());
+
+        // The redirect target is generated from the widget_index route.
+        self::assertSame(
+            'https://example.test/wp-admin/admin.php?page=middag-boilerplate&route=%2F',
+            $response->headers->get('Location'),
+        );
     }
 
     public function testAJsonPostIsMappedTheSameWay(): void
