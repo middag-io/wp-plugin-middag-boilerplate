@@ -113,6 +113,10 @@ org, and `installer-name` governs the install path.
     module row the framework's `ServiceDiscovery` reads, the explicit
     definitions of `services()` and the entry hooks of `wire()`. The base kernel
     owns the boot, the container, the failure boundary and the lifecycle.
+    During the 2.0 release candidates `WpKernel` is `@experimental`: its
+    protected hooks (`services()`, `hostEntries()`, `on()` and the rest) may
+    still change between candidates, so do not treat them as frozen until
+    `2.0.0` ships.
   - `Domain/` — pure DDD, **zero WordPress**. Entity + enum + DTO + service +
     schema descriptor (`#[Table]`/`#[Column]`).
   - `WordPress/` — the ONLY namespace that touches the WP API/`$wpdb`: repository
@@ -175,6 +179,15 @@ architecture:
   example token, then session), and every controller authenticates through it.
 - **Composition.** `Kernel::services()` is where a product registers its own
   explicit definitions; they win over discovery.
+
+> **Temporary, `middag-io/wordpress` 2.0.0-rc.4 only.** The admin wiring in
+> `Kernel::services()` (router, route collection, response emitter and
+> `AdminRouteRegistrar`), the `admin_init` call of `handleInertiaRequest()` in
+> `wire()`, `UI/AdminPageFallback` and `UI/NonceSharedProps` make up for what
+> rc.4 does not wire itself. They are marked `TODO(wordpress rc.5)` in the code:
+> the next candidate wires the admin surface inside the library and refuses a
+> product definition of `AdminRouteRegistrar`, so they go away when the plugin
+> moves to it. Do not copy them into a product as the pattern.
 
 The boundary is a dependency-injection seam, not a fork.
 
