@@ -102,6 +102,32 @@ final class WidgetStoreMapRequestPayloadTest extends TestCase
         );
     }
 
+    public function testTheRedirectIsGeneratedFromTheWidgetIndexRoute(): void
+    {
+        // Move widget_index: a redirect built by generateUrl() follows it, a
+        // hard-coded path would not.
+        $router = Kernel::get(WpRouter::class);
+        self::assertInstanceOf(WpRouter::class, $router);
+        $index = $router->getRoutes()->get('widget_index');
+        self::assertNotNull($index);
+        $index->setPath('/moved-index');
+
+        $_POST = ['name' => 'Alpha'];
+        $_GET = ['page' => Kernel::COMPONENT, 'route' => '/widgets'];
+        $_SERVER['REQUEST_METHOD'] = 'POST';
+        $_SERVER['CONTENT_TYPE'] = 'application/x-www-form-urlencoded';
+        $_SERVER['HTTP_X_WP_NONCE'] = 'valid-nonce';
+
+        $factory = new WpRequestFactory();
+        $response = $this->handle($factory->forRoute($factory->fromGlobals(WpSurface::Admin), '/widgets', 'POST'));
+
+        self::assertSame(Response::HTTP_SEE_OTHER, $response->getStatusCode());
+        self::assertSame(
+            'https://example.test/wp-admin/admin.php?page=middag-boilerplate&route=%2Fmoved-index',
+            $response->headers->get('Location'),
+        );
+    }
+
     public function testAJsonPostIsMappedTheSameWay(): void
     {
         $request = Request::create('/widgets', 'POST', server: [
