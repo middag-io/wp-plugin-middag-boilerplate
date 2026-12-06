@@ -255,6 +255,18 @@ uninstall request.
   production data (the widget table, the notes, the options, the capability)
   ONLY when the owner opts in with `define('MDGBP_UNINSTALL_PURGE', true)`. On
   multisite it cleans every site.
+- **Container dump.** The compiled container is cached as PHP under
+  `wp-content/uploads/middaglib-cache/`. The library writes an `ABSPATH` guard
+  and deny files (`index.php`, `.htaccess`, `web.config`) there, which covers
+  Apache and IIS. nginx reads none of them; add the rule to the site's server
+  block:
+
+  ```nginx
+  location ~* /wp-content/uploads/middaglib-cache/ {
+      deny all;
+      return 403;
+  }
+  ```
 
 ---
 
