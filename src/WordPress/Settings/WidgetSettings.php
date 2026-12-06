@@ -9,7 +9,6 @@ use Middag\WordPress\Settings\Enum\FieldType;
 use Middag\WordPress\Settings\Field;
 use Middag\WordPress\Settings\Section;
 use Middag\WordPress\Settings\SettingsPageRegistrar;
-use Middag\WordPress\Settings\SettingsRegistrar;
 use Middag\WordPress\Settings\Tab;
 
 /**
@@ -57,7 +56,7 @@ final class WidgetSettings
      */
     public function register(): void
     {
-        (new SettingsPageRegistrar(new SettingsRegistrar()))
+        (new SettingsPageRegistrar())
             ->register(self::PAGE, self::OPTION_GROUP, $this->tabs(), WpCapability::ManageOptions)
         ;
     }
