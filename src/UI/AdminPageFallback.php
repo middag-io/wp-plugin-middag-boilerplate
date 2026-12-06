@@ -20,6 +20,12 @@ use Symfony\Component\HttpFoundation\Response;
  * declares for other methods never reaches it: the entry answers that 405,
  * with `Allow`, itself.
  *
+ * The 404 is not wrapped in the admin shell: the entry keeps only a 200 HTML
+ * response for the shell, so it emits this one on its own and ends the
+ * request. The browser receives just this fragment, without the wp-admin
+ * menu, header or styles, and an Inertia request receives it as HTML, not as
+ * a page object.
+ *
  * `Kernel::services()` binds it as the library's
  * {@see AdminPageFallbackInterface}; without the binding the entry answers a
  * plain 404.

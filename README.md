@@ -190,7 +190,8 @@ The admin surface is the library's; the plugin supplies only its values:
   `Kernel::handle()` on `admin_init`. A product changes what a path of its page
   that no route answers renders by binding its own
   `AdminPageFallbackInterface` in `services()`, as the boilerplate does with
-  `UI/AdminPageFallback`.
+  `UI/AdminPageFallback`. Its 404 appears without the admin shell: the entry
+  wraps only a 200 HTML response, so the fallback's body is the whole page.
 - **The nonce on the admin page.** `UI/NonceSharedProps` shares the nonce as
   the `wpNonce` prop. The framework's own `csrfToken` prop comes with its
   session composition, which `middag-io/wordpress` 2.0.0-rc.5 does not bind, so
