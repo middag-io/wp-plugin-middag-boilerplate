@@ -60,7 +60,7 @@ composer test    # phpunit — Unit + Integration
 cd ui && npm run typecheck && npm run lint && npm run test
 ```
 
-Requirements: PHP 8.3 or newer, and the `2.0` release candidates of `middag-io/framework` and `middag-io/wordpress` (stable `^2.0` once they ship). WordPress 7.0 or 7.1, on MySQL or MariaDB.
+Requirements: PHP 8.3 or newer; `middag-io/wordpress` `^2.0.0-rc.4` and `middag-io/framework` `^2.0.0-rc.12` during the 2.0 release candidates (stable `^2.0` once they ship); WordPress 7.0 or 7.1, on MySQL or MariaDB.
 
 Smoke test on a real WordPress and a real database (the suites above run on mocks):
 
@@ -70,7 +70,7 @@ WORDPRESS_DB_USER=wordpress WORDPRESS_DB_PASSWORD=wordpress \
 bin/wp-smoke.sh 7.1
 ```
 
-It needs `php`, `curl`, `unzip` and `wp-cli`, and a database used for nothing else (it is reset). The script installs the newest patch release of the WordPress major, links this checkout, activates the plugin, opens the admin page, posts a widget with and without the nonce and calls the REST route. CI runs it on WordPress 7.0 and 7.1, on MySQL 8.4 and MariaDB 11.4.
+It needs `php`, `curl`, `unzip` and `wp-cli`, and a database used for nothing else (it is reset). The script installs the newest patch release of the WordPress major, links this checkout, activates the plugin, opens the admin page, posts a widget with and without the nonce (form-urlencoded with an apostrophe, and JSON), checks that a wrong method answers 405 and calls the REST routes. CI runs it on WordPress 7.0 and 7.1, on MySQL 8.4 and MariaDB 11.4.
 
 ---
 
@@ -106,21 +106,34 @@ org, and `installer-name` governs the install path.
 ## The rule: `src/` (PHP) vs `ui/` (visual)
 
 - **`src/`** — ALL the PHP, subdivided **by LAYER** (never `includes/admin/public`):
-  - `Core/` — composition root. `AppBootstrap` **composes** the lib's `WpBootstrap`
-    (it does not reimplement the platform), `AppServiceProvider` auto-discovers
-    services, and `Plugin::boot` builds the container once and wires the hooks.
+  - `Core/` — composition root. `final class Kernel extends WpKernel` (the
+    adapter's base kernel) supplies the plugin's values: `WpProductOptions`
+    (plugin file, component name, table prefix, schema version, capability
+    map), the `ProductFacade`, `ProductHookFacade` and `ProductModel` slots, the
+    module row the framework's `ServiceDiscovery` reads, the explicit
+    definitions of `services()` and the entry hooks of `wire()`. The base kernel
+    owns the boot, the container, the failure boundary and the lifecycle.
   - `Domain/` — pure DDD, **zero WordPress**. Entity + enum + DTO + service +
     schema descriptor (`#[Table]`/`#[Column]`).
   - `WordPress/` — the ONLY namespace that touches the WP API/`$wpdb`: repository
-    (built on the framework's `AbstractRepository`), mapper, hooks, CPT, settings.
+    (built on the framework's `AbstractRepository`), mapper, hook classes
+    (`HookRegisterInterface`, registered at boot by the adapter), event
+    listeners, settings.
   - `Api/V1/` — REST controllers built on `AbstractWpRestController`.
-  - `Integration/<Vendor>/` — outbound third-party integrations. A `*Client`
-    (talks over the WordPress HTTP API, no SDK) is hand-wired in
-    `AppServiceProvider` because `Client` is not a discovery suffix; a discovered
-    `*Service` maps the result into the domain. The `OptionalVendor/` subtree
+  - `Integration/<Vendor>/` — outbound third-party integrations. A client
+    (talks over the WordPress HTTP API, no SDK) sits behind an interface that
+    discovery aliases to it; a service maps the result into the domain. The `OptionalVendor/` subtree
     shows the guarded pattern for glue that `extends` a base only present when a
     third-party plugin is active (see "Lifecycle & data").
-  - `UI/` — Inertia page controllers (they build the `PageContract` in PHP).
+  - `UI/` — Inertia page controllers (they build the `PageContract` in PHP),
+    their request DTOs and the admin fallback.
+
+Every class under `src/` is a service found by the framework's
+`ServiceDiscovery` (autowired and autoconfigured, as Symfony's resource loader
+does), except the `exclude` globs of `Kernel::moduleDirectories()`: the
+framework's defaults (`Entity`, `Dto`, `Domain/Model`), `Core/`, `Event/`
+directories and `Integration/OptionalVendor/`. An interface with one
+implementation is aliased to it. No class name suffix decides anything.
 - **`ui/`** — React + Inertia + `@middag-io/react` + Vite → IIFE in `assets/dist/`.
 
 **The UI is optional.** A plugin WITHOUT a rich interface has neither `ui/` nor
@@ -186,17 +199,21 @@ deliberately out of scope for this reference to keep it coherent and simple.
 
 ## Demonstrates vs. Freedom
 
-**The boilerplate DEMONSTRATES:** composition via `WpBootstrap` + `ContainerFactory`;
-identity via `WpComponentContext`; one class per layer; auto-discovery by suffix
-+ single-interface auto-alias; a table generated from `#[Table]` via
-`SchemaBuilder`; REST with real `permission_callback`s + a `RestResponse` envelope;
-cron with a typed `CronInterval`; an `InertiaAdapter` with a derived mount id;
-SELECTIVE block registration; a native settings page; CSRF on mutations; an
-`Integration/` layer (a hand-wired `*Client` + a guarded optional-vendor glue
-class); custom capabilities via `CapabilityRegistrar`; a preservation-first
-`uninstall.php`.
+**The boilerplate DEMONSTRATES:** one product `Kernel` on the adapter's
+`WpKernel`; service discovery with `exclude` globs and single-interface
+aliases; hook classes registered at boot; an event object dispatched to an
+`#[AsEventListener]` (beside a `HookManager` string hook and a WordPress
+action); a table created and upgraded from `#[Table]` by the kernel's schema
+version; admin routes declared with `#[Route]` (methods always declared),
+dispatched through the kernel with `#[Auth]` and the nonce checked by its
+access gate, input mapped by `#[MapRequestPayload]`, a 405 or 404 for a path
+no route answers, and redirects built with `generateUrl()`; REST with real
+`permission_callback`s and a `RestResponse` envelope; cron with a typed
+`CronInterval`; SELECTIVE block registration; a native settings page; an
+`Integration/` layer with a guarded optional-vendor glue class; custom
+capabilities; a preservation-first uninstall.
 
-**You are FREE to:** choose `SCAN_DIRS`/namespace; which blocks/shells to register;
+**You are FREE to:** choose the module rows and their `exclude` globs; which blocks/shells to register;
 inject your own `RequestAuthenticatorInterface`; use the framework's async bus;
 add CPTs/routes/pages; or ignore Inertia/React and use a single layer. The
 libraries are a menu, not a mandate.
@@ -205,24 +222,26 @@ libraries are a menu, not a mandate.
 
 ## Lifecycle & data: activation, capabilities, uninstall
 
-The plugin uses plain static WordPress hooks for its lifecycle —
-`register_activation_hook`/`register_deactivation_hook` → `Plugin::activate()` /
-`Plugin::deactivate()`. It deliberately does NOT wrap this in a "PluginLifecycle"
-abstraction: such a helper couples every plugin to subsystems it may not need
-(it registers a `CronRegistrar` unconditionally), dead weight for a plugin
-without cron. Static hooks keep activation explicit and cost-free — reach for a
-heavier abstraction only when a plugin actually needs it.
+The main file registers three entries and nothing else: `Kernel::init` on
+`plugins_loaded`, `Kernel::activate` as the activation hook and
+`Kernel::deactivatePlugin` as the deactivation hook; `uninstall.php` calls
+`Kernel::uninstall()`. None of them builds the container in the activation or
+uninstall request.
 
-- **Capabilities.** `activate()` grants the plugin's custom capabilities through
-  the wp-adapter's `CapabilityRegistrar`, driven by a central
-  `Plugin::CAPABILITY_MAP` (role → caps); `deactivate()` revokes them. One
-  symmetric map beats scattered `add_cap`/`remove_cap` calls.
-- **Uninstall.** `uninstall.php` (run only on DELETE) is PRESERVATION-FIRST: by
-  default it removes only derived/scheduled state, and destroys production data
-  (the widget table, CPT content, options, the custom cap) ONLY when the owner
-  opts in with `define('MDGBP_UNINSTALL_PURGE', true)`. It runs without the
-  Composer autoloader, so it uses core APIs + hardcoded literals, and loops over
-  every site on multisite.
+- **Schema.** The kernel brings the `widget` table (`wp_mdgbp_widget`) up to the
+  schema version on activation and at boot, from the `#[Table]` class listed in
+  `schemaClasses()`. Raise the version with every schema change.
+- **Capabilities.** `onActivate()` grants the plugin's capability through the
+  adapter's `CapabilityRegistrar`, from one role map; deactivation revokes it.
+  The capability map of `WpProductOptions` turns the `widgets.manage` key an
+  `#[Auth]` names into that capability.
+- **A failed boot** leaves the plugin inert, writes one critical log line and
+  shows an administrator notice; WordPress keeps running.
+- **Uninstall** (run only on DELETE) is PRESERVATION-FIRST: by default it removes
+  only derived state (the scheduled sync and the container dump), and destroys
+  production data (the widget table, the notes, the options, the capability)
+  ONLY when the owner opts in with `define('MDGBP_UNINSTALL_PURGE', true)`. On
+  multisite it cleans every site.
 
 ---
 
@@ -262,12 +281,25 @@ WordPress and fails if it is not a clean semver matching the const.
   `Stable tag` bump mechanism above, a `readme.txt` in WordPress.org format, and
   an SVN deploy step — e.g. `10up/action-wordpress-plugin-deploy` — with an
   `assets/` dir for banner, icon and screenshots) is the pattern plugins
-  generated from this template inherit for their own WordPress.org submission.
+  generated from this boilerplate inherit for their own WordPress.org submission.
   This boilerplate stays installable (zip / `composer create-project`) as a live
   demo of the MIDDAG framework, but it is **not** itself a directory candidate:
   WordPress.org review rejects reference-architecture / framework plugins that
   provide no standalone end-user value. Ship it as a demo; list the real
   products.
+
+---
+
+## Contacts
+
+- Questions about the open-source libraries and this boilerplate, and conduct
+  reports: **opensource@middag.io**.
+- Professional services (custom plugins, support): **services@middag.io**.
+- Vulnerabilities: see [`SECURITY.md`](SECURITY.md) (**security@middag.io**);
+  never a public issue.
+
+Contributions: [`CONTRIBUTING.md`](CONTRIBUTING.md) and the
+[Code of Conduct](CODE_OF_CONDUCT.md).
 
 ---
 

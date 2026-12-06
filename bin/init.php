@@ -7,7 +7,7 @@ declare(strict_types=1);
  *
  * Runs automatically after `composer create-project middag-io/wp-boilerplate
  * my-plugin` (wired as `post-create-project-cmd`), or by hand via
- * `composer init-plugin` when the boilerplate was cloned / "Use this template".
+ * `composer init-plugin` when the boilerplate was cloned or copied.
  *
  * It rewrites the boilerplate's six identity tokens across every tracked source
  * file, renames the main plugin file, and then DELETES ITSELF so the new project
