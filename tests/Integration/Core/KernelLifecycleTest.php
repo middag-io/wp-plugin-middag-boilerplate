@@ -124,9 +124,6 @@ final class KernelLifecycleTest extends TestCase
         }
     }
 
-    /**
-     * @return MockInterface&object
-     */
     private function role(): MockInterface
     {
         return Mockery::mock('WP_Role');

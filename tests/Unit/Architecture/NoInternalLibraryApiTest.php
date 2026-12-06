@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Middag\WpBoilerplate\Tests\Unit\Architecture;
 
+use Middag\WordPress\Http\PhpSapiEmitter;
 use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
@@ -28,7 +29,7 @@ final class NoInternalLibraryApiTest extends TestCase
         // middag-io/wordpress 2.0.0-rc.4 binds no ResponseEmitterInterface,
         // so the hand-wired admin surface of Kernel::services() needs one.
         // The library binds it from rc.5 on; remove the binding and this line then.
-        'Middag\WordPress\Http\PhpSapiEmitter' => 'rc.4 gap, removed at rc.5',
+        PhpSapiEmitter::class => 'rc.4 gap, removed at rc.5',
     ];
 
     public function testSrcNamesNoInternalClassOfTheLibraries(): void
