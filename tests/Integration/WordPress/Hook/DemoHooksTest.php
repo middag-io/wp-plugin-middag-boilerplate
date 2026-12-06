@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Middag\WpBoilerplate\Tests\Integration\WordPress\Hook;
 
 use DateTimeImmutable;
+use Middag\Framework\Kernel\Manager\HookManager;
 use Middag\WpBoilerplate\Domain\Widget\Contract\WidgetRepositoryInterface;
 use Middag\WpBoilerplate\Domain\Widget\Enum\WidgetStatus;
 use Middag\WpBoilerplate\Domain\Widget\Widget;
@@ -43,7 +44,7 @@ final class DemoHooksTest extends TestCase
             $registered[] = [$hook, $callback];
         });
 
-        $hooks->register();
+        $hooks->register(new HookManager());
 
         self::assertSame([['middag_boilerplate/active_widget_count', [$hooks, 'activeWidgetCount']]], $registered);
     }

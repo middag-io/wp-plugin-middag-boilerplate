@@ -17,19 +17,18 @@ use Middag\WpBoilerplate\WordPress\Persistence\WidgetMapper;
  * Widget persistence over the framework's data-mapper repository.
  *
  * Inherits find/save/delete from {@see AbstractRepository} and adds the
- * domain-shaped finders {@see WidgetRepositoryInterface} declares. The framework
- * ServiceProvider auto-aliases this to that interface (its single project-scoped
- * interface), so {@see WidgetService}
- * receives it without any manual container wiring.
+ * domain-shaped finders {@see WidgetRepositoryInterface} declares. Service
+ * discovery aliases that interface to this class (its only implementation),
+ * so {@see WidgetService} receives it without any manual container wiring.
  *
- * The logical table name is resolved to its physical, `$wpdb`-prefixed form via
- * the connection dialect — the shape the wpdb adapter's record helpers expect.
+ * The logical table name is resolved to its physical form (site prefix and
+ * plugin table prefix) via the connection dialect.
  *
  * @extends AbstractRepository<Widget>
  */
 final class WidgetRepository extends AbstractRepository implements WidgetRepositoryInterface
 {
-    private const string LOGICAL_TABLE = 'mdgbp_widget';
+    private const string LOGICAL_TABLE = 'widget';
 
     public function __construct(
         ConnectionAdapterInterface $connection,

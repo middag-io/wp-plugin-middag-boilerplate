@@ -9,7 +9,7 @@ use Middag\Framework\Kernel\Contract\ConfigResolverInterface;
 /**
  * Resolves the integration's configuration with env-first precedence.
  *
- * Discovered by convention (the 'Resolver' suffix) and autowired with the
+ * A discovered service, autowired with the
  * framework's {@see ConfigResolverInterface}, whose resolution order is
  * environment variable → host config store → default. So `baseUrl()` reads
  * `REMOTECATALOG_BASEURL` first and only then falls back.

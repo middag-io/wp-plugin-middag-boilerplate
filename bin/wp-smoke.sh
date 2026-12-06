@@ -127,9 +127,9 @@ echo 'wp-smoke: ok the admin page renders the Inertia mount node'
 nonce="$(php -r '
     preg_match("/data-page=\"([^\"]*)\"/", (string) stream_get_contents(STDIN), $m);
     $page = json_decode(html_entity_decode($m[1] ?? ""), true);
-    echo is_array($page) ? ($page["props"]["csrf_token"] ?? "") : "";
+    echo is_array($page) ? ($page["props"]["wpNonce"] ?? "") : "";
 ' <<<"$page")"
-[[ -n "$nonce" ]] || fail 'the page object carries no csrf_token'
+[[ -n "$nonce" ]] || fail 'the page object carries no wpNonce'
 
 # A POST without the nonce is refused; with the nonce it is accepted.
 status="$(curl -sS -b "$cookies" -o /dev/null -w '%{http_code}' -H 'X-Inertia: true' \

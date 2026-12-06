@@ -75,7 +75,6 @@ const EXAMPLE_PATHS = [
     'src/Integration',
     'src/WordPress/Repository/WidgetRepository.php',
     'src/WordPress/Persistence/WidgetMapper.php',
-    'src/WordPress/Schema/SchemaInstaller.php',
     'src/WordPress/Settings/WidgetSettings.php',
     'src/WordPress/Hook/DemoHooks.php',
     'src/WordPress/Hook/OptionalVendorHooks.php',
@@ -455,7 +454,7 @@ if ($flags['minimal']) {
         }
         out("  removed        {$rel}");
     }
-    out('  NOTE: with --minimal you must trim src/Core/Plugin.php and the UI entry');
+    out('  NOTE: with --minimal you must trim src/Core/Kernel.php and the UI entry');
     out('        to stop referencing the removed example classes.');
 }
 

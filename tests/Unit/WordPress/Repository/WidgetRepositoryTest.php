@@ -20,8 +20,9 @@ use PHPUnit\Framework\TestCase;
  * adapter). These tests mock the connection + its dialect so we can assert the
  * exact SQL/records handed to the adapter and the entities mapped back — no
  * database required. The dialect is stubbed to prefix logical table names
- * ('mdgbp_widget' -> 'wp_mdgbp_widget'), mirroring how the wpdb dialect
- * resolves the physical, prefixed table name.
+ * with the site prefix and the plugin's table prefix ('widget' ->
+ * 'wp_mdgbp_widget'), mirroring how the wpdb dialect resolves the physical
+ * table name.
  */
 #[CoversClass(WidgetRepository::class)]
 final class WidgetRepositoryTest extends TestCase
@@ -159,8 +160,10 @@ final class WidgetRepositoryTest extends TestCase
         // dialect, so already-prefixed names must pass through unchanged.
         $dialect = $this->createMock(SqlDialectInterface::class);
         $dialect->method('table')->willReturnCallback(
-            static fn (string $name): string => str_starts_with($name, 'wp_') ? $name : 'wp_' . $name,
+            static fn (string $name): string => str_starts_with($name, 'wp_mdgbp_') ? $name : 'wp_mdgbp_' . $name,
         );
+        // Identifiers pass through unquoted, so the expected SQL stays readable.
+        $dialect->method('quoteIdentifier')->willReturnArgument(0);
         $dialect->method('limitOffset')->willReturnCallback(
             static fn (?int $limit, ?int $offset): string => $limit === null ? '' : sprintf(' LIMIT %d', $limit),
         );

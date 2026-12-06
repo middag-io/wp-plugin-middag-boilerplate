@@ -11,9 +11,9 @@ use Psr\Clock\ClockInterface;
  * Application service for widgets — pure orchestration over the repository
  * abstraction and the PSR-20 clock the framework binds by default.
  *
- * Constructor injection, no static calls, no WordPress. Discovered and wired by
- * the framework ServiceProvider ('Service' suffix); its {@see WidgetRepositoryInterface}
- * argument resolves to the WordPress-layer repository via the auto-alias.
+ * Constructor injection, no static calls, no WordPress. A discovered service;
+ * its {@see WidgetRepositoryInterface} argument resolves to the WordPress-layer
+ * repository, the interface's only implementation.
  */
 final readonly class WidgetService
 {

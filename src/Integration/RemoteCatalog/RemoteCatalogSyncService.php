@@ -12,9 +12,8 @@ use Middag\WpBoilerplate\Domain\Widget\WidgetService;
  * Orchestrates the integration against the domain — the shape a real product's
  * "import from an external system" job takes.
  *
- * Discovered by convention (the 'Service' suffix). It depends on the
- * {@see RemoteCatalogClientInterface} seam (resolved through the hand-wired
- * alias) and reuses the existing {@see WidgetService} to persist — an
+ * A discovered service. It depends on the {@see RemoteCatalogClientInterface}
+ * seam (discovery aliases it to its only implementation) and reuses the existing {@see WidgetService} to persist — an
  * integration adds a data SOURCE, it does not re-implement the domain.
  */
 final readonly class RemoteCatalogSyncService

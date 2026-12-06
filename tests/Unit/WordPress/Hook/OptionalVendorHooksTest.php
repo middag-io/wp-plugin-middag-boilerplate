@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Middag\WpBoilerplate\Tests\Unit\WordPress\Hook;
 
 use DateTimeImmutable;
+use Middag\Framework\Kernel\Manager\HookManager;
 use Middag\WpBoilerplate\Domain\Widget\Contract\WidgetRepositoryInterface;
 use Middag\WpBoilerplate\Domain\Widget\Enum\WidgetStatus;
 use Middag\WpBoilerplate\Domain\Widget\Widget;
@@ -59,7 +60,7 @@ final class OptionalVendorHooksTest extends TestCase
             'The vendor base must be absent for the short-circuit branch.'
         );
 
-        (new OptionalVendorHooks($this->widgetService(0)))->register();
+        (new OptionalVendorHooks($this->widgetService(0)))->register(new HookManager());
 
         // The guard returned before the registrar ran, so the vendor-coupled
         // registry was never even autoloaded.
@@ -94,7 +95,7 @@ final class OptionalVendorHooksTest extends TestCase
             }
             PHP);
 
-        (new OptionalVendorHooks($this->widgetService(2)))->register();
+        (new OptionalVendorHooks($this->widgetService(2)))->register(new HookManager());
 
         $registered = self::$captured;
         self::assertCount(1, $registered);

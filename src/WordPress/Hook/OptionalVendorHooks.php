@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace Middag\WpBoilerplate\WordPress\Hook;
 
-use Middag\WordPress\Hook\Contract\HookInterface;
+use Middag\Framework\Kernel\Contract\HookManagerInterface;
+use Middag\Framework\Kernel\Contract\HookRegisterInterface;
 use Middag\WpBoilerplate\Domain\Widget\WidgetService;
 use Middag\WpBoilerplate\Integration\OptionalVendor\WidgetPanelExtension;
 use Middag\WpBoilerplate\Integration\OptionalVendor\WidgetPanelRegistrar;
@@ -19,11 +20,11 @@ use Middag\WpBoilerplate\Integration\OptionalVendor\WidgetPanelRegistrar;
  * hand-instantiation is delegated to {@see WidgetPanelRegistrar} — which lives
  * in the excluded subtree, so this file needs no stub and no PHPStan exclusion.
  */
-final readonly class OptionalVendorHooks implements HookInterface
+final readonly class OptionalVendorHooks implements HookRegisterInterface
 {
     public function __construct(private WidgetService $widgets) {}
 
-    public function register(): void
+    public function register(HookManagerInterface $hooks): void
     {
         // The vendor base only exists when the optional plugin is active; on a
         // plain site this short-circuits and the glue is never loaded.

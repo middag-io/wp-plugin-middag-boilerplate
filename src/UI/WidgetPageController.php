@@ -24,10 +24,11 @@ use Symfony\Component\Routing\Attribute\Route;
  * the decision to exercise the UI pillar in PHP rather than leaving it purely
  * transitive.
  *
- * Dispatched by the AdminRouteRegistrar through the WpHttpKernel: GET '/'
- * renders the list, POST '/widgets' creates one. The registrar verifies the
- * component nonce (sent as `X-WP-Nonce` by the SPA) before a POST reaches this
- * class, so the action carries no CSRF code of its own.
+ * Dispatched by the admin route registrar through the plugin's HTTP kernel:
+ * GET '/' renders the list, POST '/widgets' creates one. The kernel's access
+ * gate requires a logged-in user and verifies the component nonce (sent as
+ * `X-WP-Nonce` by the SPA) before a POST reaches this class, so the action
+ * carries no CSRF code of its own.
  */
 final class WidgetPageController extends AbstractWpController
 {
@@ -78,11 +79,7 @@ final class WidgetPageController extends AbstractWpController
             ->build()
         ;
 
-        // render() writes the Inertia response itself; the empty Response only
-        // hands control back to the registrar, which emits no body for it.
-        $this->render('Widgets/Index', ['contract' => $contract]);
-
-        return new Response();
+        return $this->render('Widgets/Index', ['contract' => $contract]);
     }
 
     #[Route('/widgets', name: 'widget_store', methods: ['POST'])]

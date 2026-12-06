@@ -9,10 +9,9 @@ use Middag\WpBoilerplate\Domain\Widget\Widget;
 /**
  * Persistence contract for widgets, owned by the Domain.
  *
- * The WordPress layer's concrete repository implements it (and is auto-aliased
- * to it by the framework ServiceProvider — the single project-scoped interface
- * a class implements becomes its service id), so the domain service depends on
- * this abstraction, never on wpdb.
+ * The WordPress layer's concrete repository implements it, and service
+ * discovery aliases the interface to that only implementation, so the domain
+ * service depends on this abstraction, never on wpdb.
  */
 interface WidgetRepositoryInterface
 {
