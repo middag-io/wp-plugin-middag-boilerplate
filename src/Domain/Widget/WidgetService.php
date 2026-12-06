@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace Middag\WpBoilerplate\Domain\Widget;
 
 use Middag\WpBoilerplate\Domain\Widget\Contract\WidgetRepositoryInterface;
+use Middag\WpBoilerplate\Domain\Widget\Event\WidgetCreated;
 use Psr\Clock\ClockInterface;
+use Psr\EventDispatcher\EventDispatcherInterface;
 
 /**
  * Application service for widgets — pure orchestration over the repository
- * abstraction and the PSR-20 clock the framework binds by default.
+ * abstraction, the PSR-20 clock and the PSR-14 event dispatcher the framework
+ * binds by default. Creating a widget dispatches {@see WidgetCreated}.
  *
  * Constructor injection, no static calls, no WordPress. A discovered service;
  * its {@see WidgetRepositoryInterface} argument resolves to the WordPress-layer
@@ -20,6 +23,7 @@ final readonly class WidgetService
     public function __construct(
         private WidgetRepositoryInterface $repository,
         private ClockInterface $clock,
+        private EventDispatcherInterface $events,
     ) {}
 
     /**
@@ -40,6 +44,8 @@ final readonly class WidgetService
         );
 
         $this->repository->store($widget);
+
+        $this->events->dispatch(new WidgetCreated($widget));
 
         return $widget;
     }

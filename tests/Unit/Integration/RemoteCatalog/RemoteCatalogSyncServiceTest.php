@@ -14,6 +14,7 @@ use Middag\WpBoilerplate\Integration\RemoteCatalog\RemoteCatalogSyncService;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Psr\Clock\ClockInterface;
+use Symfony\Component\EventDispatcher\EventDispatcher;
 
 #[CoversClass(RemoteCatalogSyncService::class)]
 final class RemoteCatalogSyncServiceTest extends TestCase
@@ -21,7 +22,7 @@ final class RemoteCatalogSyncServiceTest extends TestCase
     public function testImportCreatesAnActiveWidgetPerRemoteName(): void
     {
         $repository = $this->inMemoryRepository();
-        $widgets = new WidgetService($repository, $this->fixedClock('2026-07-14 12:00:00'));
+        $widgets = new WidgetService($repository, $this->fixedClock('2026-07-14 12:00:00'), new EventDispatcher());
         $service = new RemoteCatalogSyncService($this->catalog(true, ['Alpha', 'Beta']), $widgets);
 
         self::assertSame(2, $service->import());
@@ -33,7 +34,7 @@ final class RemoteCatalogSyncServiceTest extends TestCase
     public function testImportIsANoOpWhenTheIntegrationIsUnconfigured(): void
     {
         $repository = $this->inMemoryRepository();
-        $widgets = new WidgetService($repository, $this->fixedClock('2026-07-14 12:00:00'));
+        $widgets = new WidgetService($repository, $this->fixedClock('2026-07-14 12:00:00'), new EventDispatcher());
         $service = new RemoteCatalogSyncService($this->catalog(false, ['Alpha']), $widgets);
 
         self::assertSame(0, $service->import());

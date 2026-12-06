@@ -17,6 +17,7 @@ use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 use Psr\Clock\ClockInterface;
+use Symfony\Component\EventDispatcher\EventDispatcher;
 
 /**
  * The guard is a language builtin (`class_exists` on a STRING vendor name), not
@@ -138,6 +139,6 @@ final class OptionalVendorHooksTest extends TestCase
             }
         };
 
-        return new WidgetService($repository, $clock);
+        return new WidgetService($repository, $clock, new EventDispatcher());
     }
 }

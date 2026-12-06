@@ -14,6 +14,7 @@ use Middag\WpBoilerplate\WordPress\Hook\DemoHooks;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Psr\Clock\ClockInterface;
+use Symfony\Component\EventDispatcher\EventDispatcher;
 
 use function Brain\Monkey\Functions\when;
 use function Brain\Monkey\setUp;
@@ -75,7 +76,7 @@ final class DemoHooksTest extends TestCase
 
     private function hooks(Widget ...$active): DemoHooks
     {
-        return new DemoHooks(new WidgetService($this->repository($active), $this->clock()));
+        return new DemoHooks(new WidgetService($this->repository($active), $this->clock(), new EventDispatcher()));
     }
 
     private function widget(string $name): Widget
