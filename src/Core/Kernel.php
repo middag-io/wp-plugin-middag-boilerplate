@@ -15,8 +15,6 @@ use Middag\WordPress\Definition\DefinitionRegistrar;
 use Middag\WordPress\Definition\PostTypeDefinition;
 use Middag\WordPress\Http\Auth\WpSessionAuthenticator;
 use Middag\WordPress\Http\Contract\RequestAuthenticatorInterface;
-use Middag\WordPress\Http\Contract\ResponseEmitterInterface;
-use Middag\WordPress\Http\PhpSapiEmitter;
 use Middag\WordPress\Http\Routing\RestRouteRegistrar;
 use Middag\WordPress\Http\Routing\WpRouter;
 use Middag\WordPress\Runtime\WpKernel;
@@ -184,12 +182,6 @@ final class Kernel extends WpKernel
         // A safe admin request on a path of the page that no route answers
         // renders this fallback instead of the library's plain 404.
         $builder->setAlias(AdminPageFallbackInterface::class, AdminPageFallback::class);
-
-        // TODO(wordpress rc.5): delete this binding. middag-io/wordpress
-        // 2.0.0-rc.4 binds no ResponseEmitterInterface, so the plugin names
-        // the library's @internal PhpSapiEmitter here as a stopgap; rc.5 binds
-        // it itself. Do not copy this line into a product.
-        $builder->register(ResponseEmitterInterface::class, PhpSapiEmitter::class);
 
         $builder->register(RestRouteRegistrar::class, RestRouteRegistrar::class)->setAutowired(true);
         $builder->register(CronRegistrar::class, CronRegistrar::class)->setAutowired(true);

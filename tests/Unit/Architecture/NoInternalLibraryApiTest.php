@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Middag\WpBoilerplate\Tests\Unit\Architecture;
 
-use Middag\WordPress\Http\PhpSapiEmitter;
 use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
@@ -17,21 +16,11 @@ use SplFileInfo;
  * copying this boilerplate would learn to depend on it.
  *
  * The check reads the `use` imports of every file under src/ and fails on any
- * library class whose docblock carries `@internal`, except the ones listed in
- * {@see ALLOWED}, each with the reason it is still named.
+ * library class whose docblock carries `@internal`. There is no exception
+ * list: the plugin names no internal class.
  */
 final class NoInternalLibraryApiTest extends TestCase
 {
-    /**
-     * @var array<class-string, string> class => why it is still named
-     */
-    private const array ALLOWED = [
-        // middag-io/wordpress 2.0.0-rc.4 binds no ResponseEmitterInterface,
-        // so the hand-wired admin surface of Kernel::services() needs one.
-        // The library binds it from rc.5 on; remove the binding and this line then.
-        PhpSapiEmitter::class => 'rc.4 gap, removed at rc.5',
-    ];
-
     public function testSrcNamesNoInternalClassOfTheLibraries(): void
     {
         $imports = $this->libraryImports(\dirname(__DIR__, 3) . '/src');
@@ -40,7 +29,7 @@ final class NoInternalLibraryApiTest extends TestCase
 
         $internal = [];
         foreach ($imports as $class => $files) {
-            if (isset(self::ALLOWED[$class]) || !$this->isInternal($class)) {
+            if (!$this->isInternal($class)) {
                 continue;
             }
 
@@ -50,16 +39,6 @@ final class NoInternalLibraryApiTest extends TestCase
         }
 
         self::assertSame([], $internal);
-    }
-
-    public function testEveryAllowedClassIsStillInternalAndStillNamed(): void
-    {
-        $imports = $this->libraryImports(\dirname(__DIR__, 3) . '/src');
-
-        foreach (array_keys(self::ALLOWED) as $class) {
-            self::assertArrayHasKey($class, $imports, $class . ' is no longer named; drop it from ALLOWED');
-            self::assertTrue($this->isInternal($class), $class . ' is no longer @internal; drop it from ALLOWED');
-        }
     }
 
     private function isInternal(string $class): bool
