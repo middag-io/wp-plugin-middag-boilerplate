@@ -21,6 +21,9 @@ use Symfony\Component\Routing\Matcher\UrlMatcher;
  * path answers 404. Never a 200 with an empty body. On the Inertia XHR the
  * status reaches the client; inside the admin shell, where WordPress already
  * sent its headers, only the message is printed.
+ *
+ * TODO(wordpress rc.5): part of the rc.4-only admin wiring of
+ * Kernel::services(); revisit when the library wires the admin surface.
  */
 final readonly class AdminPageFallback
 {

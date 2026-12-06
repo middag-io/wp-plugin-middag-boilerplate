@@ -18,6 +18,9 @@ use Symfony\Component\HttpFoundation\Request;
  * adapter's verifier (the WordPress nonce of `middag-boilerplate:middag`).
  * Discovery makes this class a service and the autoconfiguration hands it to
  * the Inertia request listener.
+ *
+ * TODO(wordpress rc.5): part of the rc.4-only admin wiring of
+ * Kernel::services(); revisit when the library wires the admin surface.
  */
 final readonly class NonceSharedProps implements SharedPropsProviderInterface
 {

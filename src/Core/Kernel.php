@@ -180,6 +180,15 @@ final class Kernel extends WpKernel
             ->setAutowired(true)
         ;
 
+        // TODO(wordpress rc.5): the admin wiring below (router, route
+        // collection, emitter, AdminRouteRegistrar) and the admin_init call
+        // of handleInertiaRequest() in wire() are an rc.4-only workaround:
+        // rc.4 does not wire the admin surface itself. From rc.5 on the
+        // library registers AdminRouteRegistrar with its own arguments and
+        // refuses a product definition of it, so this block is removed, and
+        // AdminPageFallback and NonceSharedProps are revisited, when the
+        // plugin moves to rc.5. composer.lock pins rc.4 until then.
+        //
         // One route collection for the admin surface: the router's. The
         // kernel's RouterListener reads RouteCollection, so it is bound to the
         // collection the router fills, and the admin registrar matches the
@@ -308,7 +317,8 @@ final class Kernel extends WpKernel
         });
 
         // The Inertia XHR of the admin page is answered on admin_init, before
-        // WordPress prints the admin shell.
+        // WordPress prints the admin shell. TODO(wordpress rc.5): rc.4-only,
+        // see services(); rc.5 answers it inside the library.
         $this->on('admin_init', static function (): void {
             $settings = self::get(WidgetSettings::class);
             if ($settings instanceof WidgetSettings) {
