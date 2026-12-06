@@ -192,6 +192,10 @@ final class Kernel extends WpKernel
             ->setFactory([new Reference(WpRouter::class), 'getRoutes'])
         ;
 
+        // TODO(wordpress rc.5): delete this binding. middag-io/wordpress
+        // 2.0.0-rc.4 binds no ResponseEmitterInterface, so the plugin names
+        // the library's @internal PhpSapiEmitter here as a stopgap; rc.5 binds
+        // it itself. Do not copy this line into a product.
         $builder->register(ResponseEmitterInterface::class, PhpSapiEmitter::class);
 
         // The admin surface dispatches through the product's HTTP kernel; a
