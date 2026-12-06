@@ -463,7 +463,7 @@ if ($flags['minimal']) {
     out('        services() and wire()) and the UI entry to stop referencing the');
     out('        removed example classes. src/UI/AdminPageFallback.php and');
     out('        src/UI/NonceSharedProps.php are kept: they belong to the admin');
-    out('        wiring of Kernel::services(), not to the example domain.');
+    out('        page (its 404 fallback and its nonce), not to the example domain.');
 }
 
 // Renaming the namespace shortens/re-sorts the plugin's own `use` imports, so

@@ -60,7 +60,7 @@ composer test    # phpunit — Unit + Integration
 cd ui && npm run typecheck && npm run lint && npm run test
 ```
 
-Requirements: PHP 8.3 or newer; `middag-io/wordpress` `^2.0.0-rc.4` and `middag-io/framework` `^2.0.0-rc.12` during the 2.0 release candidates (stable `^2.0` once they ship); WordPress 7.0 or 7.1, on MySQL or MariaDB.
+Requirements: PHP 8.3 or newer; `middag-io/wordpress` `^2.0.0-rc.5` and `middag-io/framework` `^2.0.0-rc.12` during the 2.0 release candidates (stable `^2.0` once they ship); WordPress 7.0 or 7.1, on MySQL or MariaDB.
 
 Smoke test on a real WordPress and a real database (the suites above run on mocks):
 
@@ -70,7 +70,7 @@ WORDPRESS_DB_USER=wordpress WORDPRESS_DB_PASSWORD=wordpress \
 bin/wp-smoke.sh 7.1
 ```
 
-It needs `php`, `curl`, `unzip` and `wp-cli`, and a database used for nothing else (it is reset). The script installs the newest patch release of the WordPress major, links this checkout, activates the plugin, opens the admin page, posts a widget with and without the nonce (form-urlencoded with an apostrophe, and JSON), checks that a wrong method answers 405 and calls the REST routes. CI runs it on WordPress 7.0 and 7.1, on MySQL 8.4 and MariaDB 11.4.
+It needs `php`, `curl`, `unzip` and `wp-cli`, and a database used for nothing else (it is reset). The script installs the newest patch release of the WordPress major, links this checkout, activates the plugin, opens the admin page, posts a widget with and without the nonce (form-urlencoded with an apostrophe, and JSON), checks that a wrong method answers 405 and that an unknown admin path renders the plugin's 404 fallback, and calls the REST routes. CI runs it on WordPress 7.0 and 7.1, on MySQL 8.4 and MariaDB 11.4.
 
 ---
 
@@ -180,14 +180,22 @@ architecture:
 - **Composition.** `Kernel::services()` is where a product registers its own
   explicit definitions; they win over discovery.
 
-> **Temporary, `middag-io/wordpress` 2.0.0-rc.4 only.** The admin wiring in
-> `Kernel::services()` (router, route collection, response emitter and
-> `AdminRouteRegistrar`), the `admin_init` call of `handleInertiaRequest()` in
-> `wire()`, `UI/AdminPageFallback` and `UI/NonceSharedProps` make up for what
-> rc.4 does not wire itself. They are marked `TODO(wordpress rc.5)` in the code:
-> the next candidate wires the admin surface inside the library and refuses a
-> product definition of `AdminRouteRegistrar`, so they go away when the plugin
-> moves to it. Do not copy them into a product as the pattern.
+The admin surface is the library's; the plugin supplies only its values:
+
+- **The admin page.** The library registers the router and the admin entry
+  (`AdminRouteRegistrar`) itself, on the plugin's HTTP kernel and its access
+  gate, and refuses a product definition that points it elsewhere. `wire()`
+  only adds the menu page on `admin_menu`, with the domain capability key
+  `widgets.manage` (the capability map turns it into `mdgbp_manage`), and calls
+  `Kernel::handle()` on `admin_init`. A product changes what a path of its page
+  that no route answers renders by binding its own
+  `AdminPageFallbackInterface` in `services()`, as the boilerplate does with
+  `UI/AdminPageFallback`.
+- **The nonce on the admin page.** `UI/NonceSharedProps` shares the nonce as
+  the `wpNonce` prop. The framework's own `csrfToken` prop comes with its
+  session composition, which `middag-io/wordpress` 2.0.0-rc.5 does not bind, so
+  the plugin shares the token itself; the SPA reads `csrfToken` first, so the
+  provider can go once the adapter shares it.
 
 The boundary is a dependency-injection seam, not a fork.
 
@@ -219,8 +227,9 @@ aliases; hook classes registered at boot; an event object dispatched to an
 action); a table created and upgraded from `#[Table]` by the kernel's schema
 version; admin routes declared with `#[Route]` (methods always declared),
 dispatched through the kernel with `#[Auth]` and the nonce checked by its
-access gate, input mapped by `#[MapRequestPayload]`, a 405 or 404 for a path
-no route answers, and redirects built with `generateUrl()`; REST with real
+access gate, input mapped by `#[MapRequestPayload]`, the library's 405 for a
+wrong method and the plugin's `AdminPageFallbackInterface` 404 for a path no
+route answers, and redirects built with `generateUrl()`; REST with real
 `permission_callback`s and a `RestResponse` envelope; cron with a typed
 `CronInterval`; SELECTIVE block registration; a native settings page; an
 `Integration/` layer with a guarded optional-vendor glue class; custom
