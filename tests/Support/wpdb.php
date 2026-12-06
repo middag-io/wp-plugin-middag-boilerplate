@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 // A minimal stand-in for WordPress's wpdb class, for tests that boot the
 // kernel without WordPress. It records the inserts and queries it receives.
+// The result-format constant WordPress defines beside wpdb.
+if (!\defined('ARRAY_A')) {
+    \define('ARRAY_A', 'ARRAY_A');
+}
+
 if (!class_exists('wpdb', false)) {
     // phpcs:ignore
     class wpdb
@@ -22,6 +27,9 @@ if (!class_exists('wpdb', false)) {
         /** @var list<string> */
         public array $queries = [];
 
+        /** @var list<array<string, mixed>> what get_results() answers */
+        public array $results = [];
+
         /**
          * @param array<string, mixed> $data
          */
@@ -38,6 +46,26 @@ if (!class_exists('wpdb', false)) {
             $this->queries[] = $sql;
 
             return 1;
+        }
+
+        /**
+         * @return list<array<string, mixed>>
+         */
+        public function get_results(string $sql, string $output = 'OBJECT'): array
+        {
+            $this->queries[] = $sql;
+
+            return $this->results;
+        }
+
+        public function _real_escape(string $value): string
+        {
+            return addslashes($value);
+        }
+
+        public function remove_placeholder_escape(string $sql): string
+        {
+            return $sql;
         }
     }
 }
