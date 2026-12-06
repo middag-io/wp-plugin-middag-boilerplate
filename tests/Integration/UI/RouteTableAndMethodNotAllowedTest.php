@@ -5,14 +5,12 @@ declare(strict_types=1);
 namespace Middag\WpBoilerplate\Tests\Integration\UI;
 
 use Middag\Framework\Http\HttpKernelFactory;
-use Middag\WordPress\Admin\AdminRouteRegistrar;
 use Middag\WordPress\Http\Routing\WpRouter;
 use Middag\WpBoilerplate\Core\Kernel;
 use Middag\WpBoilerplate\Tests\Support\KernelHarness;
 use Middag\WpBoilerplate\UI\AdminPageFallback;
 use Middag\WpBoilerplate\UI\WidgetPageController;
 use PHPUnit\Framework\TestCase;
-use ReflectionProperty;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
 use Symfony\Component\Routing\Exception\MethodNotAllowedException;
@@ -28,7 +26,8 @@ use function Brain\Monkey\tearDown;
  * exactly the controller's #[Route] actions (no default or catch-all route),
  * matched by path and method. A known path with another method answers 405
  * with `Allow` from the kernel (the library's admin entry answers the same);
- * an unknown path of the page renders the plugin's fallback, a 404.
+ * the plugin's fallback renders a 404. AdminEntryTest proves that the entry
+ * calls that fallback for an unknown path of the page.
  */
 final class RouteTableAndMethodNotAllowedTest extends TestCase
 {
@@ -98,16 +97,6 @@ final class RouteTableAndMethodNotAllowedTest extends TestCase
 
         self::assertSame(405, $response->getStatusCode());
         self::assertSame('POST', $response->headers->get('Allow'));
-    }
-
-    public function testTheAdminEntryRendersThePluginFallback(): void
-    {
-        $admin = Kernel::get(AdminRouteRegistrar::class);
-        self::assertInstanceOf(AdminRouteRegistrar::class, $admin);
-
-        $fallback = (new ReflectionProperty(AdminRouteRegistrar::class, 'fallback'))->getValue($admin);
-
-        self::assertInstanceOf(AdminPageFallback::class, $fallback);
     }
 
     public function testTheFallbackRendersA404WithALinkToThePageBase(): void
