@@ -163,8 +163,10 @@ jobs:
 
       - run: npm run build:wp
 
-  # The plugin on a real WordPress and a real database: activate it, open the
-  # admin page, call a REST route (bin/wp-smoke.sh). The unit and integration
+  # The plugin on a real WordPress and a real database (bin/wp-smoke.sh):
+  # activate it, open the admin page, post with and without the nonce, a 405
+  # for a wrong method, a form-urlencoded O'Brien stored as O'Brien, a JSON
+  # POST, and the REST routes. The unit and integration
   # suites above run on mocks; this job is the proof that the composed plugin
   # boots. WordPress: the latest major and the previous one. Database: one
   # MySQL and one MariaDB LTS series.

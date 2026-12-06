@@ -7,11 +7,13 @@
 # Downloads the newest patch release of the WordPress major (checksum
 # verified), installs a fresh site on the database named by WORDPRESS_DB_HOST,
 # WORDPRESS_DB_NAME, WORDPRESS_DB_USER and WORDPRESS_DB_PASSWORD, links this
-# checkout into wp-content/plugins, then proves three things over HTTP against
-# the PHP built-in server:
+# checkout into wp-content/plugins, then proves over HTTP against the PHP
+# built-in server:
 #   1. the plugin activates and creates its table;
 #   2. the admin page answers with the Inertia mount node and the widget list
-#      contract, and refuses a POST without the nonce;
+#      contract; its XHR refuses a POST without the nonce, answers 405 to a
+#      method the route does not declare, stores a form-urlencoded O'Brien as
+#      O'Brien (not O\'Brien) and stores a JSON POST;
 #   3. a REST route answers (public read) and refuses an anonymous write;
 #   4. a logged-in Subscriber is refused on REST and on the admin page.
 #
@@ -143,6 +145,33 @@ status="$(curl -sS -b "$cookies" -o /dev/null -w '%{http_code}' -H 'X-Inertia: t
 [[ "$(wp_cli db query "SELECT COUNT(*) FROM wp_mdgbp_widget WHERE name='Smoke widget'" --skip-column-names)" == '1' ]] \
     || fail 'the accepted POST did not store the widget'
 echo 'wp-smoke: ok the admin POST needs the nonce and stores the widget'
+
+# A method the route does not declare answers 405 with Allow, not a 200.
+headers="$(curl -sS -b "$cookies" -o /dev/null -D - -H 'X-Inertia: true' -H "X-WP-Nonce: $nonce" \
+    "$base/wp-admin/admin.php?page=middag-boilerplate&route=/widgets")"
+status="$(head -n 1 <<<"$headers" | awk '{print $2}')"
+[[ "$status" == '405' ]] || fail "a GET of the POST-only admin route answered $status, expected 405"
+grep -qi '^allow: POST' <<<"$headers" || fail 'the 405 of the admin route carries no Allow: POST'
+echo 'wp-smoke: ok a wrong method on the admin route answers 405 with Allow'
+
+# Form-urlencoded with an apostrophe: WordPress slashes the superglobals, the
+# request factory unslashes them once, #[MapRequestPayload] maps the DTO.
+status="$(curl -sS -b "$cookies" -o /dev/null -w '%{http_code}' -H 'X-Inertia: true' -H "X-WP-Nonce: $nonce" \
+    --data-urlencode "name=O'Brien" \
+    "$base/wp-admin/admin.php?page=middag-boilerplate&route=/widgets")"
+[[ "$status" == '303' ]] || fail "the form POST of O'Brien answered $status, expected 303"
+stored="$(wp_cli db query "SELECT name FROM wp_mdgbp_widget WHERE name LIKE 'O%Brien'" --skip-column-names)"
+[[ "$stored" == "O'Brien" ]] || fail "the form POST stored '$stored', expected O'Brien"
+echo "wp-smoke: ok a form POST of O'Brien stores O'Brien"
+
+# A JSON body is mapped by the same #[MapRequestPayload].
+status="$(curl -sS -b "$cookies" -o /dev/null -w '%{http_code}' -H 'X-Inertia: true' -H "X-WP-Nonce: $nonce" \
+    -H 'Content-Type: application/json' -d '{"name":"JSON widget"}' \
+    "$base/wp-admin/admin.php?page=middag-boilerplate&route=/widgets")"
+[[ "$status" == '303' ]] || fail "the JSON POST answered $status, expected 303"
+[[ "$(wp_cli db query "SELECT COUNT(*) FROM wp_mdgbp_widget WHERE name='JSON widget'" --skip-column-names)" == '1' ]] \
+    || fail 'the JSON POST did not store the widget'
+echo 'wp-smoke: ok a JSON POST stores the widget'
 
 # 6. REST: public read answers, anonymous write is refused.
 rest="$base/index.php?rest_route=/middag-boilerplate/v1/widgets"
