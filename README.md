@@ -142,25 +142,28 @@ The boilerplate shows both WordPress admin worlds under the same menu:
 
 ---
 
-## Where a proprietary product plugs in `core` + `licensing`
+## Open source only, and where a product plugs in
 
-The boilerplate is **strict OSS (TIER A)**: it depends only on `framework` +
-`wordpress` + `ui`. It **never** requires `middag-io/core` or
-`middag-io/licensing` (proprietary) — otherwise it would stop being installable by
-an external developer, and the CI gate (OSS boundary) fails the build.
+The boilerplate depends only on the open-source `middag-io/framework`,
+`middag-io/wordpress` and `middag-io/ui` (plus their Symfony and PSR
+dependencies). It **never** requires `middag-io/core` or `middag-io/licensing`,
+which are proprietary, and it uses no generated facades: it stays installable
+by any developer from the public Packagist. The CI's OSS purity job enforces
+it with an allowlist: `composer.json`, every runtime package of the committed
+`composer.lock` and every import under `src/` must be the plugin's own, PHP
+core or an allowed package, and a red fixture proves the gate fails outside it.
 
-A real MIDDAG product adds those tiers at two points, **without touching the rest
-of the architecture**:
+A product adds its own services at two points, without touching the rest of the
+architecture:
 
-- **Auth/SSO** — the `WidgetController` injects a `RequestAuthenticatorInterface`.
-  The boilerplate wires the `WpSessionAuthenticator` (cookie/session). A product
-  wires ITS OWN composite (token → session) from `core`/`licensing` in
-  `AppBootstrap`, and every controller then authenticates through it — no other
-  change.
-- **Composition root** — `AppBootstrap::configure()` is where a product registers
-  its proprietary services and runs `bootModules([...])` for the `core` modules.
+- **Authentication.** `WidgetController` injects a `RequestAuthenticatorInterface`.
+  The boilerplate binds the `WpSessionAuthenticator` (cookie and session) in
+  `Kernel::services()`. A product binds its own implementation there (for
+  example token, then session), and every controller authenticates through it.
+- **Composition.** `Kernel::services()` is where a product registers its own
+  explicit definitions; they win over discovery.
 
-In other words: the OSS↔proprietary boundary is a **DI seam**, not a fork.
+The boundary is a dependency-injection seam, not a fork.
 
 ---
 
