@@ -4,70 +4,38 @@ declare(strict_types=1);
 
 namespace Middag\WpBoilerplate\UI;
 
-use Middag\WordPress\Http\Contract\ResponseEmitterInterface;
+use Middag\WordPress\Admin\AdminPageFallbackInterface;
 use Middag\WordPress\Http\Contract\RouterInterface;
-use Middag\WordPress\Http\WpRequestFactory;
-use Middag\WordPress\Http\WpSurface;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\Routing\Exception\MethodNotAllowedException;
-use Symfony\Component\Routing\Exception\ResourceNotFoundException;
-use Symfony\Component\Routing\Matcher\UrlMatcher;
 
 /**
- * What the admin page answers when no route matches the request.
+ * What the admin page renders for a path of its own that no route answers.
  *
- * The admin registrar calls it with the page slug and the route path. A path
- * that a route declares for other methods answers 405 with `Allow`; any other
- * path answers 404. Never a 200 with an empty body. On the Inertia XHR the
- * status reaches the client; inside the admin shell, where WordPress already
- * sent its headers, only the message is printed.
+ * The library's admin entry calls it only for a safe request (GET or HEAD),
+ * after the kernel's access gate granted the page's capability. It only
+ * renders: a 404 with a link back to the widget list, the page URL whose
+ * `route` is the path of the `widget_index` route. A path that a route
+ * declares for other methods never reaches it: the entry answers that 405,
+ * with `Allow`, itself.
  *
- * TODO(wordpress rc.5): part of the rc.4-only admin wiring of
- * Kernel::services(); revisit when the library wires the admin surface.
+ * `Kernel::services()` binds it as the library's
+ * {@see AdminPageFallbackInterface}; without the binding the entry answers a
+ * plain 404.
  */
-final readonly class AdminPageFallback
+final readonly class AdminPageFallback implements AdminPageFallbackInterface
 {
-    public function __construct(
-        private RouterInterface $router,
-        private ResponseEmitterInterface $emitter,
-        private WpRequestFactory $requests = new WpRequestFactory(),
-    ) {}
+    public function __construct(private RouterInterface $router) {}
 
-    public function __invoke(string $page, string $path): void
+    public function render(string $pageSlug, string $path, Request $request): Response
     {
-        $allowed = $this->allowedMethods($path, $this->requests->fromGlobals(WpSurface::Admin)->getMethod());
+        $body = \sprintf(
+            '<div class="wrap"><h1>%s</h1><p><a href="%s">%s</a></p></div>',
+            esc_html__('This page does not exist.', 'middag-boilerplate'),
+            esc_url(admin_url('admin.php?page=' . $pageSlug . '&route=' . rawurlencode($this->router->generateUrl('widget_index')))),
+            esc_html__('Back to the widgets', 'middag-boilerplate'),
+        );
 
-        if ($allowed !== []) {
-            $this->emitter->status(Response::HTTP_METHOD_NOT_ALLOWED);
-            $this->emitter->header('Allow', implode(', ', $allowed));
-            $this->emitter->write(esc_html__('This method is not allowed on this page.', 'middag-boilerplate'));
-
-            return;
-        }
-
-        $this->emitter->status(Response::HTTP_NOT_FOUND);
-        $this->emitter->write(esc_html__('This page does not exist.', 'middag-boilerplate'));
-    }
-
-    /**
-     * The methods the routes of `$path` accept, when `$method` is not one of
-     * them; empty when the path matches nothing at all.
-     *
-     * @return list<string>
-     */
-    private function allowedMethods(string $path, string $method): array
-    {
-        $context = clone $this->router->getContext();
-        $context->setMethod($method);
-
-        try {
-            (new UrlMatcher($this->router->getRoutes(), $context))->match($path);
-        } catch (MethodNotAllowedException $exception) {
-            return array_values($exception->getAllowedMethods());
-        } catch (ResourceNotFoundException) {
-            return [];
-        }
-
-        return [];
+        return new Response($body, Response::HTTP_NOT_FOUND, ['Content-Type' => 'text/html; charset=UTF-8']);
     }
 }

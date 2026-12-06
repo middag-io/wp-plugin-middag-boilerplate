@@ -6,6 +6,7 @@ namespace Middag\WpBoilerplate\Core;
 
 use Middag\Framework\Bus\DependencyInjection\MessengerOptions;
 use Middag\Framework\Kernel\ServiceDiscovery;
+use Middag\WordPress\Admin\AdminPageFallbackInterface;
 use Middag\WordPress\Admin\AdminRouteRegistrar;
 use Middag\WordPress\Admin\MenuPage;
 use Middag\WordPress\Cron\CronRegistrar;
@@ -26,6 +27,7 @@ use Middag\WordPress\Security\WpCapabilityMap;
 use Middag\WpBoilerplate\Api\V1\WidgetController;
 use Middag\WpBoilerplate\Domain\Widget\SyncWidgetsService;
 use Middag\WpBoilerplate\Domain\Widget\WidgetSchema;
+use Middag\WpBoilerplate\UI\AdminPageFallback;
 use Middag\WpBoilerplate\UI\WidgetPageController;
 use Middag\WpBoilerplate\WordPress\Settings\WidgetSettings;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -178,6 +180,10 @@ final class Kernel extends WpKernel
         // router, its route collection and the admin entry
         // (AdminRouteRegistrar) itself; it binds no UrlGeneratorInterface.
         $builder->setAlias(UrlGeneratorInterface::class, WpRouter::class);
+
+        // A safe admin request on a path of the page that no route answers
+        // renders this fallback instead of the library's plain 404.
+        $builder->setAlias(AdminPageFallbackInterface::class, AdminPageFallback::class);
 
         // TODO(wordpress rc.5): delete this binding. middag-io/wordpress
         // 2.0.0-rc.4 binds no ResponseEmitterInterface, so the plugin names

@@ -12,7 +12,8 @@
 #   1. the plugin activates and creates its table;
 #   2. the admin page answers with the Inertia mount node and the widget list
 #      contract; its XHR refuses a POST without the nonce, answers 405 to a
-#      method the route does not declare, stores a form-urlencoded O'Brien as
+#      method the route does not declare, renders the plugin's 404 fallback
+#      for a path no route answers, stores a form-urlencoded O'Brien as
 #      O'Brien (not O\'Brien) and stores a JSON POST;
 #   3. a REST route answers (public read) and refuses an anonymous write;
 #   4. a logged-in Subscriber is refused on REST and on the admin page.
@@ -153,6 +154,14 @@ status="$(head -n 1 <<<"$headers" | awk '{print $2}')"
 [[ "$status" == '405' ]] || fail "a GET of the POST-only admin route answered $status, expected 405"
 grep -qi '^allow: POST' <<<"$headers" || fail 'the 405 of the admin route carries no Allow: POST'
 echo 'wp-smoke: ok a wrong method on the admin route answers 405 with Allow'
+
+# A path of the page that no route answers renders the plugin's fallback: 404.
+fallback="$(curl -sS -b "$cookies" -w '\n%{http_code}' \
+    "$base/wp-admin/admin.php?page=middag-boilerplate&route=/nothing-here")"
+status="$(tail -n 1 <<<"$fallback")"
+[[ "$status" == '404' ]] || fail "an unknown admin path answered $status, expected 404"
+grep -q 'This page does not exist.' <<<"$fallback" || fail 'the 404 of an unknown admin path is not the plugin fallback'
+echo 'wp-smoke: ok an unknown admin path renders the plugin fallback with 404'
 
 # Form-urlencoded with an apostrophe: WordPress slashes the superglobals, the
 # request factory unslashes them once, #[MapRequestPayload] maps the DTO.

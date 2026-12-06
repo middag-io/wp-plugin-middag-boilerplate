@@ -5,20 +5,21 @@ declare(strict_types=1);
 namespace Middag\WpBoilerplate\Tests\Integration\UI;
 
 use Middag\Framework\Http\HttpKernelFactory;
+use Middag\WordPress\Admin\AdminRouteRegistrar;
 use Middag\WordPress\Http\Routing\WpRouter;
 use Middag\WpBoilerplate\Core\Kernel;
 use Middag\WpBoilerplate\Tests\Support\KernelHarness;
-use Middag\WpBoilerplate\Tests\Support\RecordingEmitter;
 use Middag\WpBoilerplate\UI\AdminPageFallback;
 use Middag\WpBoilerplate\UI\WidgetPageController;
 use PHPUnit\Framework\TestCase;
+use ReflectionProperty;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
 use Symfony\Component\Routing\Exception\MethodNotAllowedException;
 use Symfony\Component\Routing\Exception\ResourceNotFoundException;
 use Symfony\Component\Routing\Matcher\UrlMatcher;
 
-use function Brain\Monkey\Functions\when;
+use function Brain\Monkey\Functions\stubs;
 use function Brain\Monkey\setUp;
 use function Brain\Monkey\tearDown;
 
@@ -26,8 +27,8 @@ use function Brain\Monkey\tearDown;
  * The admin page's route table, as the kernel and the admin registrar see it:
  * exactly the controller's #[Route] actions (no default or catch-all route),
  * matched by path and method. A known path with another method answers 405
- * with `Allow`, from the kernel and from the admin fallback; an unknown path
- * answers 404.
+ * with `Allow` from the kernel (the library's admin entry answers the same);
+ * an unknown path of the page renders the plugin's fallback, a 404.
  */
 final class RouteTableAndMethodNotAllowedTest extends TestCase
 {
@@ -49,7 +50,6 @@ final class RouteTableAndMethodNotAllowedTest extends TestCase
     protected function tearDown(): void
     {
         KernelHarness::tearDown();
-        unset($_SERVER['REQUEST_METHOD']);
         tearDown();
         parent::tearDown();
     }
@@ -100,22 +100,31 @@ final class RouteTableAndMethodNotAllowedTest extends TestCase
         self::assertSame('POST', $response->headers->get('Allow'));
     }
 
-    public function testTheAdminFallbackAnswers405ForAKnownPath(): void
+    public function testTheAdminEntryRendersThePluginFallback(): void
     {
-        $emitter = $this->fallbackFor('DELETE', '/widgets');
+        $admin = Kernel::get(AdminRouteRegistrar::class);
+        self::assertInstanceOf(AdminRouteRegistrar::class, $admin);
 
-        self::assertSame(405, $emitter->status);
-        self::assertSame(['POST'], $emitter->headers['Allow'] ?? null);
-        self::assertNotSame('', $emitter->body);
+        $fallback = (new ReflectionProperty(AdminRouteRegistrar::class, 'fallback'))->getValue($admin);
+
+        self::assertInstanceOf(AdminPageFallback::class, $fallback);
     }
 
-    public function testTheAdminFallbackAnswers404ForAnUnknownPath(): void
+    public function testTheFallbackRendersA404WithALinkToTheWidgetList(): void
     {
-        $emitter = $this->fallbackFor('GET', '/nothing-here');
+        KernelHarness::$options['siteurl'] = 'https://example.test';
+        stubs([
+            'esc_html__' => static fn (string $text): string => $text,
+            'esc_url' => static fn (string $url): string => htmlspecialchars($url, \ENT_QUOTES),
+            'admin_url' => static fn (string $path = ''): string => 'https://example.test/wp-admin/' . $path,
+        ]);
 
-        self::assertSame(404, $emitter->status);
-        self::assertArrayNotHasKey('Allow', $emitter->headers);
-        self::assertNotSame('', $emitter->body);
+        $response = (new AdminPageFallback($this->router))->render(Kernel::COMPONENT, '/nothing-here', Request::create('/nothing-here'));
+
+        self::assertSame(404, $response->getStatusCode());
+        self::assertFalse($response->headers->has('Allow'));
+        self::assertStringContainsString('This page does not exist.', (string) $response->getContent());
+        self::assertStringContainsString('href="https://example.test/wp-admin/admin.php?page=middag-boilerplate&amp;route=%2F"', (string) $response->getContent());
     }
 
     /**
@@ -127,17 +136,5 @@ final class RouteTableAndMethodNotAllowedTest extends TestCase
         $context->setMethod($method);
 
         return (new UrlMatcher($this->router->getRoutes(), $context))->match($path);
-    }
-
-    private function fallbackFor(string $method, string $path): RecordingEmitter
-    {
-        $_SERVER['REQUEST_METHOD'] = $method;
-        when('did_action')->justReturn(1);
-        KernelHarness::$options['siteurl'] = 'https://example.test';
-
-        $emitter = new RecordingEmitter();
-        (new AdminPageFallback($this->router, $emitter))(Kernel::COMPONENT, $path);
-
-        return $emitter;
     }
 }
