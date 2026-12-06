@@ -4,6 +4,34 @@ All notable changes are documented here. Versions follow [Semantic Versioning](h
 this file is maintained by [release-please](https://github.com/googleapis/release-please) from
 Conventional Commits.
 
+## [1.1.0](https://github.com/middag-io/wp-plugin-middag-boilerplate/compare/v1.0.0...v1.1.0) (2026-12-06)
+
+
+### Features
+
+* boot through a product Kernel on the adapter's WpKernel ([20e65c7](https://github.com/middag-io/wp-plugin-middag-boilerplate/commit/20e65c75ec26aff1c63a1ccf9598c5fdf7d89c73))
+* dispatch a WidgetCreated event to an #[AsEventListener] example ([5647b15](https://github.com/middag-io/wp-plugin-middag-boilerplate/commit/5647b15d7357f721ce4f50fe2bbfa900caba9408))
+* map the admin store input with #[MapRequestPayload] ([2835e9c](https://github.com/middag-io/wp-plugin-middag-boilerplate/commit/2835e9c46f4789336d931f5207f7ad1b24cfe74c))
+* redirect the admin store through generateUrl ([dcb964a](https://github.com/middag-io/wp-plugin-middag-boilerplate/commit/dcb964aaace34805103f733b52412255c816d157))
+* render the admin 404 through the library's AdminPageFallbackInterface ([9096c66](https://github.com/middag-io/wp-plugin-middag-boilerplate/commit/9096c66b82d8279e8993ab0e0b34e6f9f868cee1))
+* require middag-io/wordpress ^2.0.0-rc.5 and serve the admin page through its admin entry ([e5694d0](https://github.com/middag-io/wp-plugin-middag-boilerplate/commit/e5694d015d12ddd0234d98b8e26d996a39d714b2))
+
+
+### Bug Fixes
+
+* build the settings page registrar without the library's internal SettingsRegistrar ([0e0087d](https://github.com/middag-io/wp-plugin-middag-boilerplate/commit/0e0087d151968f86e426aed21440364da7efac5d))
+* **deps:** bump vitest to ^4.1.12 ([0996a90](https://github.com/middag-io/wp-plugin-middag-boilerplate/commit/0996a905112c1d8887f8d643b4255a71c30057b5))
+* **deps:** bump vitest to ^4.1.12 ([6a6517b](https://github.com/middag-io/wp-plugin-middag-boilerplate/commit/6a6517b07f423af9f62235a6618051f09031db19))
+* **deps:** update vulnerable ui dev dependencies in lockfile ([47cbb21](https://github.com/middag-io/wp-plugin-middag-boilerplate/commit/47cbb21f40bdeea8065caaa1bb0168695330371a))
+* **deps:** update vulnerable ui dev dependencies in lockfile ([5c597b6](https://github.com/middag-io/wp-plugin-middag-boilerplate/commit/5c597b6e73421d6ee2672f98f69a2203b8737efa))
+* hook examples call add_filter and do_action, not the library's internal HookSupport ([b221cbc](https://github.com/middag-io/wp-plugin-middag-boilerplate/commit/b221cbc43cf31650e12e5698edf3c6d99c429ab4))
+* init --minimal removes the listener example and keeps the admin infrastructure under src/UI ([9882d6a](https://github.com/middag-io/wp-plugin-middag-boilerplate/commit/9882d6a9de8639a0cc8203fcf4f285b2d646a604))
+* link the admin 404 fallback to the page base, not to an example route ([e8bc821](https://github.com/middag-io/wp-plugin-middag-boilerplate/commit/e8bc821e7fb6881325262b76753c2ac4c30c074e))
+* require the plugin capability for writes and the admin page, add the required CI context and a lock npm 10 can install ([14fc79c](https://github.com/middag-io/wp-plugin-middag-boilerplate/commit/14fc79c4a2a51e5a443c49a57a75f18f06014677))
+* send the page nonce as X-WP-Nonce from the SPA and move to the current React package ([94a8b2f](https://github.com/middag-io/wp-plugin-middag-boilerplate/commit/94a8b2fd1638e1d20d5acb1f43bf1fdd05e480b4))
+* serve the admin page through the WordPress HTTP kernel and register hooks by namespace map ([1c16fe4](https://github.com/middag-io/wp-plugin-middag-boilerplate/commit/1c16fe4cddbc3b95f3c6875d135d94a33327daa6))
+* uninstall.php tolerates a checkout without the Composer autoloader ([12404b2](https://github.com/middag-io/wp-plugin-middag-boilerplate/commit/12404b2081143a043dd768d09fbf52e1c9c6be6e))
+
 ## [1.0.0](https://github.com/middag-io/wp-plugin-middag-boilerplate/compare/v0.1.0...v1.0.0) (2026-07-14)
 
 
