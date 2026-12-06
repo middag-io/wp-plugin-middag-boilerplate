@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 // A minimal stand-in for WordPress's wpdb class, for tests that boot the
-// kernel without WordPress. It records the inserts it receives.
+// kernel without WordPress. It records the inserts and queries it receives.
 if (!class_exists('wpdb', false)) {
     // phpcs:ignore
     class wpdb
@@ -19,6 +19,9 @@ if (!class_exists('wpdb', false)) {
         /** @var list<array{table: string, data: array<string, mixed>}> */
         public array $inserted = [];
 
+        /** @var list<string> */
+        public array $queries = [];
+
         /**
          * @param array<string, mixed> $data
          */
@@ -26,6 +29,13 @@ if (!class_exists('wpdb', false)) {
         {
             $this->inserted[] = ['table' => $table, 'data' => $data];
             $this->insert_id = \count($this->inserted);
+
+            return 1;
+        }
+
+        public function query(string $sql): int
+        {
+            $this->queries[] = $sql;
 
             return 1;
         }
