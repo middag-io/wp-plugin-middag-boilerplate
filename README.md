@@ -12,29 +12,26 @@ native WordPress settings page.
 
 ---
 
-## Start a new plugin (`composer create-project`)
+## Start a new plugin
 
-The fastest path — Composer scaffolds the project and the initializer rebrands it:
-
-```bash
-composer create-project middag-io/wp-boilerplate my-plugin
-```
-
-After Composer installs the dependencies it runs `bin/init.php` automatically
-(`post-create-project-cmd`): it prompts for the plugin's identity, rewrites every
-token across the tree, renames the main file, normalizes code style, and then
-DELETES ITSELF so the new project carries no scaffolding residue. The OSS library
-dependencies are left intact — the generated plugin keeps consuming them.
-
-Cloned the repo? Run the same initializer by hand:
+Clone the repository and let the initializer rebrand it:
 
 ```bash
+git clone https://github.com/middag-io/wp-plugin-middag-boilerplate.git my-plugin
+cd my-plugin
 composer install
-composer init-plugin       # same interactive rebrand; a no-op in non-interactive shells
+composer init-plugin
 ```
+
+`composer init-plugin` runs `bin/init.php`: it prompts for the plugin's
+identity, rewrites every token across the tree, renames the main file,
+normalizes code style, and then deletes itself so the new project carries no
+scaffolding residue. The OSS library dependencies are left intact: the
+generated plugin keeps consuming them. Start a fresh history afterwards
+(`rm -rf .git && git init`) if the plugin is a new project.
 
 The initializer is idempotent-safe and, in a non-TTY shell with no `--answers`,
-prints a notice and does nothing — so an unattended `composer install` never hangs.
+prints a notice and does nothing, so an unattended `composer install` never hangs.
 
 ---
 
@@ -60,7 +57,7 @@ composer test    # phpunit — Unit + Integration
 cd ui && npm run typecheck && npm run lint && npm run test
 ```
 
-Requirements: PHP 8.3 or newer; `middag-io/wordpress` `^2.0.0-rc.5` and `middag-io/framework` `^2.0.0-rc.12` during the 2.0 release candidates (stable `^2.0` once they ship); WordPress 7.0 or 7.1, on MySQL or MariaDB.
+Requirements: PHP 8.3 or newer; `middag-io/wordpress` `^2.0.0-rc.10` and `middag-io/framework` `^2.0.0-rc.21` during the 2.0 release candidates (stable `^2.0` once they ship); WordPress 7.0 or 7.1, on MySQL or MariaDB. Action Scheduler is optional: without it the queue runs on WP-Cron.
 
 Smoke test on a real WordPress and a real database (the suites above run on mocks):
 
@@ -70,7 +67,14 @@ WORDPRESS_DB_USER=wordpress WORDPRESS_DB_PASSWORD=wordpress \
 bin/wp-smoke.sh 7.1
 ```
 
-It needs `php`, `curl`, `unzip` and `wp-cli`, and a database used for nothing else (it is reset). The script installs the newest patch release of the WordPress major, links this checkout, activates the plugin, opens the admin page, posts a widget with and without the nonce (form-urlencoded with an apostrophe, and JSON), checks that a wrong method answers 405 and that an unknown admin path renders the plugin's 404 fallback, and calls the REST routes. CI runs it on WordPress 7.0 and 7.1, on MySQL 8.4 and MariaDB 11.4.
+It needs `php`, `curl`, `unzip` and `wp-cli`, and a database used for nothing else (it is reset). The script installs the newest patch release of the WordPress major, links this checkout and activates the plugin. Then it proves, over HTTP and WP-CLI:
+
+- the admin page: a widget posted with and without the nonce (form-urlencoded with an apostrophe, and JSON), 405 for a wrong method, the plugin's 404 fallback for an unknown admin path;
+- REST: 401 for an anonymous caller, 403 for a Subscriber, 401 for a cookie request without the `wp_rest` nonce, 201 and the list for an administrator;
+- the settings page: rendered, saved through `options.php`, refused to a Subscriber;
+- the queue: the recurring WP-Cron event enqueues the sync, the queued run records it, `wp mdgbp recurring run SyncWidgets` runs it now, and the failure table stays empty.
+
+CI runs it on WordPress 7.0 and 7.1, on MySQL 8.4 and MariaDB 11.4.
 
 ---
 
@@ -83,7 +87,7 @@ does all of it; the table is the map of what changes if you ever do it by hand.
 |---|---|---|---|
 | **slug** (kebab) | `middag-boilerplate` | chosen | `extra.installer-name` → installed folder, text domain, main filename `<slug>.php`, REST namespace (`<slug>/v1`), React mount id (`<slug>-app`), `ui` package name, `.pot` target, and the const prefix `MIDDAG_BOILERPLATE` = `upper(slug)` |
 | **PSR-4 namespace** (PascalCase) | `Middag\WpBoilerplate\` → `src/` | chosen | every class; and the Vite IIFE global (`MiddagWpBoilerplate` = the namespace concatenated) |
-| **short prefix** (snake) | `mdgbp` | chosen (abbrev.) | table `mdgbp_widget`, CPT `mdgbp_note`, cron `mdgbp_sync`, capability `mdgbp_manage`, option keys, and the uninstall const `MDGBP_UNINSTALL_PURGE` = `upper(prefix)` |
+| **short prefix** (snake) | `mdgbp` | chosen (abbrev.) | tables `mdgbp_widget` and `mdgbp_messenger_failures`, CPT `mdgbp_note`, capability `mdgbp_manage`, option keys, the WP-CLI root (`wp mdgbp ...`), and the uninstall const `MDGBP_UNINSTALL_PURGE` = `upper(prefix)` |
 | **display name** | `MIDDAG Boilerplate` | chosen | Plugin header name, admin menu + page titles |
 | **Composer package** | `middag-io/wp-boilerplate` | chosen | `composer.json` name, release-please config |
 
@@ -107,26 +111,26 @@ org, and `installer-name` governs the install path.
 
 - **`src/`** — ALL the PHP, subdivided **by LAYER** (never `includes/admin/public`):
   - `Core/` — composition root. `final class Kernel extends WpKernel` (the
-    adapter's base kernel) supplies the plugin's values: `WpProductOptions`
+    adapter's base kernel) supplies the plugin's values: `WpPluginOptions`
     (plugin file, component name, table prefix, schema version, capability
-    map), the `ProductFacade`, `ProductHookFacade` and `ProductModel` slots, the
+    map), the `PluginFacade`, `PluginHookFacade` and `PluginModel` slots, the
     module row the framework's `ServiceDiscovery` reads, the explicit
     definitions of `services()` and the entry hooks of `wire()`. The base kernel
     owns the boot, the container, the failure boundary and the lifecycle.
-    During the 2.0 release candidates `WpKernel` is `@experimental`: its
-    protected hooks (`services()`, `hostEntries()`, `on()` and the rest) may
-    still change between candidates, so do not treat them as frozen until
-    `2.0.0` ships.
   - `Domain/` — pure DDD, **zero WordPress**. Entity + enum + DTO + service +
-    schema descriptor (`#[Table]`/`#[Column]`).
+    schema descriptor (`#[Table]`/`#[Column]`), and the commands of the bus
+    (`Command/SyncWidgets`, a `#[RecurringCommand]`).
   - `WordPress/` — the ONLY namespace that touches the WP API/`$wpdb`: repository
     (built on the framework's `AbstractRepository`), mapper, hook classes
     (`HookRegisterInterface`, registered at boot by the adapter), event
-    listeners, settings.
-  - `Api/V1/` — REST controllers built on `AbstractWpRestController`.
+    listeners, message handlers (`Message/`), settings.
+  - `Api/V1/` — REST controllers built on `AbstractWpRestController`: they
+    list their routes and declare their access with `#[Auth]`.
   - `Integration/<Vendor>/` — outbound third-party integrations. A client
-    (talks over the WordPress HTTP API, no SDK) sits behind an interface that
-    discovery aliases to it; a service maps the result into the domain. The `OptionalVendor/` subtree
+    sits behind an interface that discovery aliases to it and takes the HTTP
+    port by injection (Symfony's `HttpClientInterface`, which the adapter binds
+    to the framework's guarded client over the WordPress HTTP API; no SDK, no
+    `new` of a client); a service maps the result into the domain. The `OptionalVendor/` subtree
     shows the guarded pattern for glue that `extends` a base only present when a
     third-party plugin is active (see "Lifecycle & data").
   - `UI/` — Inertia page controllers (they build the `PageContract` in PHP),
@@ -159,50 +163,57 @@ The boilerplate shows both WordPress admin worlds under the same menu:
 
 ---
 
-## Open source only, and where a product plugs in
+## Open source only, and where a plugin plugs in
 
 The boilerplate depends only on the open-source `middag-io/framework`,
 `middag-io/wordpress` and `middag-io/ui` (plus their Symfony and PSR
-dependencies). It **never** requires `middag-io/core` or `middag-io/licensing`,
-which are proprietary, and it uses no generated facades: it stays installable
-by any developer from the public Packagist. The CI's OSS purity job enforces
-it with an allowlist: `composer.json`, every runtime package of the committed
+dependencies) and uses no generated facades: it stays installable by any
+developer from the public Packagist. The CI's OSS purity job enforces it with
+an allowlist: `composer.json`, every runtime package of the committed
 `composer.lock` and every import under `src/` must be the plugin's own, PHP
-core or an allowed package, and a red fixture proves the gate fails outside it.
+core or an allowed package, and a red fixture proves the gate fails outside
+it. `NoInternalLibraryApiTest` adds that every library class `src/` names is
+`@api`.
 
-A product adds its own services at two points, without touching the rest of the
-architecture:
+A plugin built from it adds its own services at two points, without touching
+the rest of the architecture:
 
-- **Authentication.** `WidgetController` injects a `RequestAuthenticatorInterface`.
-  The boilerplate binds the `WpSessionAuthenticator` (cookie and session) in
-  `Kernel::services()`. A product binds its own implementation there (for
-  example token, then session), and every controller authenticates through it.
-- **Composition.** `Kernel::services()` is where a product registers its own
+- **Access.** Every admin and REST route declares `#[Auth]`; the framework's
+  access gate decides login, then capability, then the nonce, and the adapter
+  answers 401 or 403. The capability is a domain key (`widgets.manage`) of the
+  kernel's capability map, which turns it into the WordPress capability
+  `mdgbp_manage`; the map's capabilities come from the `CapabilityRegistrar`
+  that grants them (`declared()`), so the two cannot drift. A plugin that
+  accepts bearer tokens sets `bearerTokenCheck` in `WpPluginOptions`; a public
+  route declares `#[Auth(login: false)]` on its action. The boilerplate has
+  none: the widget list is the plugin's data.
+- **Composition.** `Kernel::services()` is where a plugin registers its own
   explicit definitions; they win over discovery.
 
 The admin surface is the library's; the plugin supplies only its values:
 
 - **The admin page.** The library registers the router and the admin entry
   (`AdminRouteRegistrar`) itself, on the plugin's HTTP kernel and its access
-  gate, and refuses a product definition that points it elsewhere. `wire()`
-  only adds the menu page on `admin_menu`, with the domain capability key
-  `widgets.manage` (the capability map turns it into `mdgbp_manage`), and calls
-  `Kernel::handle()` on `admin_init`. A product changes what a path of its page
-  that no route answers renders by binding its own
-  `AdminPageFallbackInterface` in `services()`, as the boilerplate does with
-  `UI/AdminPageFallback`. Its 404 appears without the admin shell: the entry
-  wraps only a 200 HTML response, so the fallback's body is the whole page.
-- **The nonce on the admin page.** `UI/NonceSharedProps` shares the nonce as
-  the `wpNonce` prop. The framework's own `csrfToken` prop comes with its
-  session composition, which `middag-io/wordpress` 2.0.0-rc.5 does not bind, so
-  the plugin shares the token itself; the SPA reads `csrfToken` first, so the
-  provider can go once the adapter shares it.
+  gate, and refuses a definition that points it elsewhere. `wire()` only adds
+  the menu page on `admin_menu`, with the domain capability key
+  `widgets.manage`, and calls `Kernel::handle()` on `admin_init`. A plugin
+  changes what a path of its page that no route answers renders by binding its
+  own `AdminPageFallbackInterface` in `services()`, as the boilerplate does
+  with `UI/AdminPageFallback`. Its 404 appears without the admin shell: the
+  entry wraps only a 200 HTML response, so the fallback's body is the whole
+  page.
+- **The nonce on the admin page.** The adapter shares it as the page's
+  `csrfToken` prop once the gate granted the page; the SPA sends it back in
+  `X-WP-Nonce`.
+- **The settings page.** The library's `SettingsPageRegistrar` makes the
+  `options.php` save check the plugin's capability, gives it to the menu, and
+  asks the gate before the page renders.
 
 The boundary is a dependency-injection seam, not a fork.
 
 ---
 
-## Vendor isolation (a product concern, not demonstrated here)
+## Vendor isolation (a concern of a shipped plugin, not demonstrated here)
 
 This boilerplate **does not run Strauss**. Prefixing only Symfony DI would be
 incoherent: `middag-io/framework` exposes Symfony DI types in its public API
@@ -211,17 +222,17 @@ them, so an app that prefixed only the DI would break the interface implementati
 
 Isolating the vendor for real (to coexist with other plugins that bundle a
 different Symfony) means scoping the **entire graph** — `framework` + Symfony +
-PSR — with **PHP-Scoper** in the product's build. That is a product-build concern,
+PSR — with **PHP-Scoper** in the plugin's build. That is a build concern,
 deliberately out of scope for this reference to keep it coherent and simple.
 
 > **`Middag\Framework` collision across multiple plugins:** same case — resolved
-> by PHP-Scoper in the product, documented here, not demonstrated.
+> by PHP-Scoper in the plugin's build, documented here, not demonstrated.
 
 ---
 
 ## Demonstrates vs. Freedom
 
-**The boilerplate DEMONSTRATES:** one product `Kernel` on the adapter's
+**The boilerplate DEMONSTRATES:** one plugin `Kernel` on the adapter's
 `WpKernel`; service discovery with `exclude` globs and single-interface
 aliases; hook classes registered at boot; an event object dispatched to an
 `#[AsEventListener]` (beside a `HookManager` string hook and a WordPress
@@ -230,14 +241,16 @@ version; admin routes declared with `#[Route]` (methods always declared),
 dispatched through the kernel with `#[Auth]` and the nonce checked by its
 access gate, input mapped by `#[MapRequestPayload]`, the library's 405 for a
 wrong method and the plugin's `AdminPageFallbackInterface` 404 for a path no
-route answers, and redirects built with `generateUrl()`; REST with real
-`permission_callback`s and a `RestResponse` envelope; cron with a typed
-`CronInterval`; SELECTIVE block registration; a native settings page; an
-`Integration/` layer with a guarded optional-vendor glue class; custom
+route answers, and redirects built with `generateUrl()`; REST routes whose
+access is the same gate, read from `#[Auth]`; a recurring command on the bus
+(`#[RecurringCommand]`), routed to the async transport with a durable failure
+table and the `wp mdgbp failed|recurring` operator commands; an injected HTTP
+client; SELECTIVE block registration; a native settings page behind the gate;
+an `Integration/` layer with a guarded optional-vendor glue class; custom
 capabilities; a preservation-first uninstall.
 
 **You are FREE to:** choose the module rows and their `exclude` globs; which blocks/shells to register;
-inject your own `RequestAuthenticatorInterface`; use the framework's async bus;
+add a bearer token check; route more commands to the queue or run them inline;
 add CPTs/routes/pages; or ignore Inertia/React and use a single layer. The
 libraries are a menu, not a mandate.
 
@@ -256,15 +269,22 @@ uninstall request.
   `schemaClasses()`. Raise the version with every schema change.
 - **Capabilities.** `onActivate()` grants the plugin's capability through the
   adapter's `CapabilityRegistrar`, from one role map; deactivation revokes it.
-  The capability map of `WpProductOptions` turns the `widgets.manage` key an
-  `#[Auth]` names into that capability.
+  The capability map of `WpPluginOptions` turns the `widgets.manage` key an
+  `#[Auth]` names into that capability. A network deactivation on multisite
+  revokes it on every site.
+- **The queue and the schedule.** Activation schedules the hourly reconcile
+  that writes the recurring plan to WP-Cron; deactivation parks the queued
+  messages and clears the schedule; activation restores them.
 - **A failed boot** leaves the plugin inert, writes one critical log line and
   shows an administrator notice; WordPress keeps running.
 - **Uninstall** (run only on DELETE) is PRESERVATION-FIRST: by default it removes
-  only derived state (the scheduled sync and the container dump), and destroys
-  production data (the widget table, the notes, the options, the capability)
+  only derived state (the container dump, the queued messages, the recurring
+  schedule and the failure table, all removed by the adapter), and destroys
+  the plugin's data (the widget table, the notes, the options, the capability)
   ONLY when the owner opts in with `define('MDGBP_UNINSTALL_PURGE', true)`. On
-  multisite it cleans every site.
+  multisite it cleans every site. The purge needs no service, so it runs in
+  `onUninstall()` without booting; a plugin whose uninstall needs its services
+  lists the adapter's `PluginUninstallInterface` in `hostEntries()`.
 - **Container dump.** The compiled container is cached as PHP under
   `wp-content/uploads/middaglib-cache/`. The library writes an `ABSPATH` guard
   and deny files (`index.php`, `.htaccess`, `web.config`) there, which covers
@@ -311,17 +331,17 @@ WordPress and fails if it is not a clean semver matching the const.
 
 ## Roadmap
 
-- **WordPress.org publishing — for products, not this boilerplate.** The release
-  path a product plugin needs (release-please + the `Version:` / `readme.txt`
+- **WordPress.org publishing — for plugins built from it, not this boilerplate.** The release
+  path a plugin needs (release-please + the `Version:` / `readme.txt`
   `Stable tag` bump mechanism above, a `readme.txt` in WordPress.org format, and
   an SVN deploy step — e.g. `10up/action-wordpress-plugin-deploy` — with an
   `assets/` dir for banner, icon and screenshots) is the pattern plugins
   generated from this boilerplate inherit for their own WordPress.org submission.
-  This boilerplate stays installable (zip / `composer create-project`) as a live
+  This boilerplate stays installable (zip / `git clone`) as a live
   demo of the MIDDAG framework, but it is **not** itself a directory candidate:
   WordPress.org review rejects reference-architecture / framework plugins that
   provide no standalone end-user value. Ship it as a demo; list the real
-  products.
+  plugins.
 
 ---
 
