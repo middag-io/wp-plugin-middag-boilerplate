@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "8e73a4f4f7971545b1e9772c406357c6",
+    "content-hash": "2a4b0825894fda9076e7506442e47999",
     "packages": [
         {
             "name": "composer/installers",
@@ -413,16 +413,16 @@
         },
         {
             "name": "middag-io/framework",
-            "version": "v2.0.0-rc.13",
+            "version": "v2.0.0-rc.21",
             "source": {
                 "type": "git",
                 "url": "https://github.com/middag-io/middag-php-framework.git",
-                "reference": "adbc310199538c0c7ed7c242b0979768e1cffb12"
+                "reference": "c9cecce34aa5cbafdf5b5f728749806b5f68b0e3"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/middag-io/middag-php-framework/zipball/adbc310199538c0c7ed7c242b0979768e1cffb12",
-                "reference": "adbc310199538c0c7ed7c242b0979768e1cffb12",
+                "url": "https://api.github.com/repos/middag-io/middag-php-framework/zipball/c9cecce34aa5cbafdf5b5f728749806b5f68b0e3",
+                "reference": "c9cecce34aa5cbafdf5b5f728749806b5f68b0e3",
                 "shasum": ""
             },
             "require": {
@@ -437,6 +437,7 @@
                 "nyholm/psr7": "^1.8.2",
                 "php": "^8.3",
                 "phpdocumentor/reflection-docblock": "^5.2 || ^6.0",
+                "psr/cache": "^2.0 || ^3.0",
                 "psr/clock": "^1.0",
                 "psr/container": "^2.0",
                 "psr/event-dispatcher": "^1.0",
@@ -448,6 +449,7 @@
                 "psr/log": "^3.0",
                 "psr/simple-cache": "^2.0 || ^3.0",
                 "symfony/cache": "^7.4 || ^8.1",
+                "symfony/cache-contracts": "^3.6",
                 "symfony/clock": "^7.4 || ^8.1",
                 "symfony/config": "^7.4 || ^8.1",
                 "symfony/console": "^7.4 || ^8.1",
@@ -457,6 +459,7 @@
                 "symfony/event-dispatcher-contracts": "^3.5",
                 "symfony/finder": "^7.4 || ^8.1",
                 "symfony/http-client": "^7.4 || ^8.1",
+                "symfony/http-client-contracts": "^3.4.4",
                 "symfony/http-foundation": "^7.4 || ^8.1",
                 "symfony/http-kernel": "^7.4 || ^8.1",
                 "symfony/mailer": "^7.4 || ^8.1",
@@ -472,12 +475,20 @@
                 "symfony/security-core": "^7.4 || ^8.1",
                 "symfony/security-csrf": "^7.4 || ^8.1",
                 "symfony/serializer": "^7.4 || ^8.1",
+                "symfony/service-contracts": "^3.6",
                 "symfony/translation": "^7.4 || ^8.1",
                 "symfony/translation-contracts": "^3.6",
                 "symfony/uid": "^7.4 || ^8.1",
                 "symfony/validator": "^7.4 || ^8.1"
             },
             "conflict": {
+                "doctrine/dbal": "<4.4.5",
+                "sentry/sentry": "<4.0",
+                "symfony/amqp-messenger": "<7.4 || >=8.0,<8.1",
+                "symfony/doctrine-messenger": "<7.4 || >=8.0,<8.1",
+                "symfony/expression-language": "<7.4 || >=8.0,<8.1",
+                "symfony/lock": "<7.4 || >=8.0,<8.1",
+                "symfony/redis-messenger": "<7.4 || >=8.0,<8.1",
                 "webmozart/assert": "<1.11"
             },
             "require-dev": {
@@ -501,9 +512,9 @@
             "suggest": {
                 "doctrine/dbal": "DbalSchemaBuilderAdapter — standalone schema/migrations via DBAL (^4.4.5)",
                 "ext-curl": "Recommended transport extension for Symfony HttpClient in production.",
-                "league/flysystem": "FlysystemFilesystem — FilesystemInterface impl for cloud/abstract storage (^3.0)",
                 "middag-io/moodle": "Moodle host adapter (^2.0)",
                 "middag-io/wordpress": "WordPress host adapter (^2.0)",
+                "phpunit/phpunit": "Runs the conformance kits (the Conformance namespaces) in a host adapter's own test suite; never needed in production (^11.0)",
                 "sentry/sentry": "SentryErrorReporter — ready-to-bind ErrorReporterInterface impl (^4.0)",
                 "symfony/amqp-messenger": "AMQP/RabbitMQ async transport for the Messenger worker (^7.4 || ^8.1)",
                 "symfony/doctrine-messenger": "Persistent DB-backed async transport for the Messenger worker (^7.4 || ^8.1)",
@@ -547,8 +558,8 @@
                 "security": "https://github.com/middag-io/middag-php-framework/security/policy",
                 "source": "https://github.com/middag-io/middag-php-framework"
             },
-            "time": "2026-12-06T09:49:21+00:00",
-            "published-time": "2026-12-06T09:51:09+00:00"
+            "time": "2026-12-07T21:33:56+00:00",
+            "published-time": "2026-12-07T21:35:42+00:00"
         },
         {
             "name": "middag-io/ui",
@@ -611,44 +622,53 @@
         },
         {
             "name": "middag-io/wordpress",
-            "version": "v2.0.0-rc.5",
+            "version": "v2.0.0-rc.10",
             "source": {
                 "type": "git",
                 "url": "https://github.com/middag-io/middag-php-wordpress.git",
-                "reference": "881bdf86f9653dfc640b23afee6aaeb89683f776"
+                "reference": "6a703e91257ad6bcf5c39d266c239068dd5fda96"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/middag-io/middag-php-wordpress/zipball/881bdf86f9653dfc640b23afee6aaeb89683f776",
-                "reference": "881bdf86f9653dfc640b23afee6aaeb89683f776",
+                "url": "https://api.github.com/repos/middag-io/middag-php-wordpress/zipball/6a703e91257ad6bcf5c39d266c239068dd5fda96",
+                "reference": "6a703e91257ad6bcf5c39d266c239068dd5fda96",
                 "shasum": ""
             },
             "require": {
                 "ext-json": "*",
-                "middag-io/framework": "^2.0.0-rc.12",
+                "middag-io/framework": "^2.0.0-rc.20",
                 "php": "^8.3",
                 "psr/container": "^2.0",
                 "psr/log": "^3.0",
-                "psr/simple-cache": "^2.0 || ^3.0",
                 "symfony/cache": "^7.4 || ^8.1",
                 "symfony/config": "^7.4 || ^8.1",
+                "symfony/console": "^7.4 || ^8.1",
                 "symfony/dependency-injection": "^7.4 || ^8.1",
                 "symfony/event-dispatcher": "^7.4 || ^8.1",
+                "symfony/http-client": "^7.4 || ^8.1",
+                "symfony/http-client-contracts": "^3.0",
                 "symfony/http-foundation": "^7.4 || ^8.1",
                 "symfony/http-kernel": "^7.4 || ^8.1",
                 "symfony/mailer": "^7.4 || ^8.1",
+                "symfony/messenger": "^7.4 || ^8.1",
                 "symfony/mime": "^7.4 || ^8.1",
                 "symfony/routing": "^7.4 || ^8.1",
+                "symfony/scheduler": "^7.4 || ^8.1",
                 "symfony/translation-contracts": "^3.0"
             },
             "require-dev": {
                 "friendsofphp/php-cs-fixer": "^3.95",
+                "nikic/php-parser": "^5.0",
                 "php-stubs/wordpress-stubs": "^7.0",
                 "phpstan/phpstan": "^2.1",
                 "phpstan/phpstan-deprecation-rules": "^2.0",
                 "phpunit/phpunit": "^11.0",
                 "rector/rector": "^2.4",
                 "symfony/expression-language": "^7.4 || ^8.1"
+            },
+            "suggest": {
+                "phpunit/phpunit": "Runs the conformance kits (the Conformance namespaces) in a plugin's own test suite; never needed in production (^11.0)",
+                "woocommerce/action-scheduler": "Runs the queued messages and the cron and calendar recurring commands of WP-010; without it, queued messages use WP-Cron single events"
             },
             "type": "library",
             "autoload": {
@@ -681,8 +701,8 @@
                 "security": "https://github.com/middag-io/middag-php-wordpress/security/policy",
                 "source": "https://github.com/middag-io/middag-php-wordpress"
             },
-            "time": "2026-12-06T09:34:50+00:00",
-            "published-time": "2026-12-06T09:36:39+00:00"
+            "time": "2026-12-07T21:21:08+00:00",
+            "published-time": "2026-12-07T21:23:38+00:00"
         },
         {
             "name": "monolog/monolog",
