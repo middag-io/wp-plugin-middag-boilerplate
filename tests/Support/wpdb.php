@@ -33,6 +33,11 @@ if (!class_exists('wpdb', false)) {
         /** @var list<array<string, mixed>> what get_results() answers */
         public array $results = [];
 
+        public function get_charset_collate(): string
+        {
+            return 'DEFAULT CHARACTER SET utf8mb4';
+        }
+
         /**
          * @param array<string, mixed> $data
          */

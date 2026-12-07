@@ -260,18 +260,22 @@ libraries are a menu, not a mandate.
 
 The main file registers three entries and nothing else: `Kernel::init` on
 `plugins_loaded`, `Kernel::activate` as the activation hook and
-`Kernel::deactivatePlugin` as the deactivation hook; `uninstall.php` calls
+`Kernel::deactivate` as the deactivation hook; `uninstall.php` calls
 `Kernel::uninstall()`. None of them builds the container in the activation or
-uninstall request.
+uninstall request. On multisite the adapter runs each one on every site the
+plugin is on: a network activation installs every site of the network (and a
+site created later), a network deactivation deactivates them (a site that
+activated the plugin by itself keeps it), and the uninstall cleans every site.
+The plugin's `onActivate()`, `onDeactivate()` and `onUninstall()` run once per
+site and loop over none.
 
 - **Schema.** The kernel brings the `widget` table (`wp_mdgbp_widget`) up to the
   schema version on activation and at boot, from the `#[Table]` class listed in
   `schemaClasses()`. Raise the version with every schema change.
 - **Capabilities.** `onActivate()` grants the plugin's capability through the
-  adapter's `CapabilityRegistrar`, from one role map; deactivation revokes it.
-  The capability map of `WpPluginOptions` turns the `widgets.manage` key an
-  `#[Auth]` names into that capability. A network deactivation on multisite
-  revokes it on every site.
+  adapter's `CapabilityRegistrar`, from one role map; `onDeactivate()` revokes
+  it. The capability map of `WpPluginOptions` turns the `widgets.manage` key an
+  `#[Auth]` names into that capability.
 - **The queue and the schedule.** Activation schedules the hourly reconcile
   that writes the recurring plan to WP-Cron; deactivation parks the queued
   messages and clears the schedule; activation restores them.
@@ -282,9 +286,7 @@ uninstall request.
   schedule and the failure table, all removed by the adapter), and destroys
   the plugin's data (the widget table, the notes, the options, the capability)
   ONLY when the owner opts in with `define('MDGBP_UNINSTALL_PURGE', true)`. On
-  multisite the purge cleans every site; the adapter's own cleanup (the queue,
-  the schedule, the failure table) and activation act on the current site
-  only, so activate the plugin per site rather than network-wide. The purge needs no service, so it runs in
+  multisite both run on every site. The purge needs no service, so it runs in
   `onUninstall()` without booting; a plugin whose uninstall needs its services
   lists the adapter's `PluginUninstallInterface` in `hostEntries()`.
 - **Container dump.** The compiled container is cached as PHP under

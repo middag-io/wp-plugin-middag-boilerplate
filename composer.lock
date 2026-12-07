@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "2a4b0825894fda9076e7506442e47999",
+    "content-hash": "8082703bd83d36ff6527bb7a61519826",
     "packages": [
         {
             "name": "composer/installers",
@@ -622,21 +622,21 @@
         },
         {
             "name": "middag-io/wordpress",
-            "version": "v2.0.0-rc.10",
+            "version": "v2.0.0-rc.11",
             "source": {
                 "type": "git",
                 "url": "https://github.com/middag-io/middag-php-wordpress.git",
-                "reference": "6a703e91257ad6bcf5c39d266c239068dd5fda96"
+                "reference": "46d07d2bd8a67c0b6367e9e2d06fc1c6ea4002ee"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/middag-io/middag-php-wordpress/zipball/6a703e91257ad6bcf5c39d266c239068dd5fda96",
-                "reference": "6a703e91257ad6bcf5c39d266c239068dd5fda96",
+                "url": "https://api.github.com/repos/middag-io/middag-php-wordpress/zipball/46d07d2bd8a67c0b6367e9e2d06fc1c6ea4002ee",
+                "reference": "46d07d2bd8a67c0b6367e9e2d06fc1c6ea4002ee",
                 "shasum": ""
             },
             "require": {
                 "ext-json": "*",
-                "middag-io/framework": "^2.0.0-rc.20",
+                "middag-io/framework": "^2.0.0-rc.21",
                 "php": "^8.3",
                 "psr/container": "^2.0",
                 "psr/log": "^3.0",
@@ -701,8 +701,8 @@
                 "security": "https://github.com/middag-io/middag-php-wordpress/security/policy",
                 "source": "https://github.com/middag-io/middag-php-wordpress"
             },
-            "time": "2026-12-07T21:21:08+00:00",
-            "published-time": "2026-12-07T21:23:38+00:00"
+            "time": "2026-12-07T22:53:48+00:00",
+            "published-time": "2026-12-07T22:56:20+00:00"
         },
         {
             "name": "monolog/monolog",
@@ -8079,16 +8079,16 @@
         },
         {
             "name": "rector/rector",
-            "version": "2.9.3",
+            "version": "2.9.4",
             "source": {
                 "type": "git",
                 "url": "https://github.com/rectorphp/rector.git",
-                "reference": "46b7a6fc58f6ee2a297fd30ef539f8c0c45aaa22"
+                "reference": "7c28bf98472657d5ab645fcaeea680917727fd28"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/rectorphp/rector/zipball/46b7a6fc58f6ee2a297fd30ef539f8c0c45aaa22",
-                "reference": "46b7a6fc58f6ee2a297fd30ef539f8c0c45aaa22",
+                "url": "https://api.github.com/repos/rectorphp/rector/zipball/7c28bf98472657d5ab645fcaeea680917727fd28",
+                "reference": "7c28bf98472657d5ab645fcaeea680917727fd28",
                 "shasum": ""
             },
             "require": {
@@ -8125,7 +8125,7 @@
             ],
             "support": {
                 "issues": "https://github.com/rectorphp/rector/issues",
-                "source": "https://github.com/rectorphp/rector/tree/2.9.3"
+                "source": "https://github.com/rectorphp/rector/tree/2.9.4"
             },
             "funding": [
                 {
@@ -8133,8 +8133,8 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-12-04T16:49:31+00:00",
-            "published-time": "2026-12-04T16:49:39+00:00"
+            "time": "2026-12-07T22:25:11+00:00",
+            "published-time": "2026-12-07T22:25:17+00:00"
         },
         {
             "name": "sebastian/cli-parser",

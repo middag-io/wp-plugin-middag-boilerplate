@@ -109,6 +109,10 @@ final class KernelHarness
             'wp_get_schedules' => ['hourly' => ['interval' => 3600, 'display' => 'Once Hourly']],
             'wp_doing_cron' => false,
             '_get_cron_array' => [],
+            // Activation ensures the messenger's failure table.
+            'dbDelta' => [],
+            'get_current_network_id' => 1,
+            'plugin_basename' => static fn (string $file): string => basename(\dirname($file)) . '/' . basename($file),
             'wp_unschedule_hook' => 0,
             'sanitize_key' => static fn (string $key): string => (string) preg_replace('/[^a-z0-9_\-]/', '', strtolower($key)),
         ]);
