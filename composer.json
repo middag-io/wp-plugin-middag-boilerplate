@@ -24,7 +24,7 @@
     "php": "^8.3",
     "composer/installers": "^2.3",
     "middag-io/framework": "^2.0.0-rc.21",
-    "middag-io/wordpress": "^2.0.0-rc.10"
+    "middag-io/wordpress": "^2.0.0-rc.11"
   },
   "require-dev": {
     "brain/monkey": "^2.6",
