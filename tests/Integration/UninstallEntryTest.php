@@ -14,9 +14,9 @@ use function Brain\Monkey\tearDown;
 
 /**
  * uninstall.php on a checkout without `composer install`: deleting the plugin
- * must not fatal on the missing autoloader, and the derived state (the
- * scheduled sync) is still cleared, as the main file tolerates the same
- * checkout with an admin notice.
+ * must not fatal on the missing autoloader, as the main file tolerates the
+ * same checkout with an admin notice. The cleanup needs the kernel, so
+ * nothing else runs.
  */
 final class UninstallEntryTest extends TestCase
 {
@@ -42,11 +42,12 @@ final class UninstallEntryTest extends TestCase
 
     #[RunInSeparateProcess]
     #[PreserveGlobalState(false)]
-    public function testWithoutTheAutoloaderUninstallClearsTheScheduledSyncAndDoesNotFatal(): void
+    public function testWithoutTheAutoloaderUninstallReturnsWithoutAFatal(): void
     {
         \define('WP_UNINSTALL_PLUGIN', 'middag-boilerplate/middag-boilerplate.php');
 
-        expect('wp_clear_scheduled_hook')->once()->with('mdgbp_sync');
+        expect('wp_clear_scheduled_hook')->never();
+        expect('delete_option')->never();
 
         require $this->dir . '/uninstall.php';
 

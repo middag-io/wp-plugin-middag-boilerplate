@@ -9,7 +9,7 @@ use Middag\WpBoilerplate\Domain\Widget\WidgetData;
 use Middag\WpBoilerplate\Domain\Widget\WidgetService;
 
 /**
- * Orchestrates the integration against the domain — the shape a real product's
+ * Orchestrates the integration against the domain — the shape a real plugin's
  * "import from an external system" job takes.
  *
  * A discovered service. It depends on the {@see RemoteCatalogClientInterface}

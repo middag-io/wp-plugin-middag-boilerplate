@@ -4,16 +4,18 @@ declare(strict_types=1);
 
 namespace Middag\WpBoilerplate\Domain\Widget;
 
-use Middag\WpBoilerplate\Core\Kernel;
+use Middag\WpBoilerplate\Domain\Widget\Command\SyncWidgets;
 use Middag\WpBoilerplate\Domain\Widget\Contract\WidgetRepositoryInterface;
+use Middag\WpBoilerplate\WordPress\Message\SyncWidgetsHandler;
 
 /**
- * The task a scheduled WP-Cron event runs. A real plugin would reconcile with an
- * external source here; the boilerplate just counts active widgets to prove the
- * cron → container → domain path end to end.
+ * The work of the widget sync. A real plugin would reconcile with an external
+ * source here; the boilerplate counts the active widgets to prove the path
+ * schedule → queue → handler → domain end to end.
  *
- * The cron callback of {@see Kernel::wire()} reads it from the container when
- * the event fires, so it gets its repository via normal constructor injection.
+ * {@see SyncWidgetsHandler} runs it for the recurring {@see SyncWidgets}
+ * command; it gets its repository by constructor injection and knows no
+ * WordPress function.
  */
 final readonly class SyncWidgetsService
 {

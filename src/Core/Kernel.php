@@ -5,28 +5,27 @@ declare(strict_types=1);
 namespace Middag\WpBoilerplate\Core;
 
 use Middag\Framework\Bus\DependencyInjection\MessengerOptions;
+use Middag\Framework\Bus\DependencyInjection\TransportOptions;
 use Middag\Framework\Kernel\ServiceDiscovery;
 use Middag\WordPress\Admin\AdminPageFallbackInterface;
 use Middag\WordPress\Admin\AdminRouteRegistrar;
 use Middag\WordPress\Admin\MenuPage;
-use Middag\WordPress\Cron\CronRegistrar;
-use Middag\WordPress\Cron\Enum\CronInterval;
+use Middag\WordPress\Bus\MessengerCommandRegistrar;
+use Middag\WordPress\Bus\MessengerConsole;
 use Middag\WordPress\Definition\DefinitionRegistrar;
 use Middag\WordPress\Definition\PostTypeDefinition;
-use Middag\WordPress\Http\Auth\WpSessionAuthenticator;
-use Middag\WordPress\Http\Contract\RequestAuthenticatorInterface;
 use Middag\WordPress\Http\Routing\RestRouteRegistrar;
 use Middag\WordPress\Http\Routing\WpRouter;
 use Middag\WordPress\Runtime\WpKernel;
-use Middag\WordPress\Runtime\WpProductOptions;
+use Middag\WordPress\Runtime\WpPluginOptions;
 use Middag\WordPress\Security\CapabilityRegistrar;
-use Middag\WordPress\Security\Enum\WpCapability;
 use Middag\WordPress\Security\WpCapabilityMap;
 use Middag\WpBoilerplate\Api\V1\WidgetController;
-use Middag\WpBoilerplate\Domain\Widget\SyncWidgetsService;
+use Middag\WpBoilerplate\Domain\Widget\Command\SyncWidgets;
 use Middag\WpBoilerplate\Domain\Widget\WidgetSchema;
 use Middag\WpBoilerplate\UI\AdminPageFallback;
 use Middag\WpBoilerplate\UI\WidgetPageController;
+use Middag\WpBoilerplate\WordPress\Message\SyncWidgetsHandler;
 use Middag\WpBoilerplate\WordPress\Settings\WidgetSettings;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
@@ -40,7 +39,9 @@ use wpdb;
  * values. Services are found by the framework's {@see ServiceDiscovery} over
  * `src/` (see {@see moduleDirectories()}), hook classes implement the
  * framework's `HookRegisterInterface` and are registered by the adapter at
- * boot, and {@see wire()} adds the entry hooks (CPT, cron, REST, admin).
+ * boot, and {@see wire()} adds the entry hooks (CPT, REST, admin, WP-CLI).
+ * The hourly widget sync is a recurring command on the bus
+ * ({@see SyncWidgets}), queued and retried by the adapter's transport.
  *
  * The main file calls {@see init()} on `plugins_loaded`, {@see activate()} and
  * {@see deactivatePlugin()} as the lifecycle hooks; `uninstall.php` calls
@@ -51,17 +52,23 @@ final class Kernel extends WpKernel
     /** The component name: menu slug, REST namespace, nonce actions, mount id. */
     public const string COMPONENT = 'middag-boilerplate';
 
-    /** The WordPress capability that manages widgets, granted to administrators on activation. */
+    /** The WordPress capability that manages widgets and the settings, granted to administrators on activation. */
     public const string MANAGE_CAPABILITY = 'mdgbp_manage';
 
     /** The domain key an `#[Auth]` names; the capability map turns it into {@see MANAGE_CAPABILITY}. */
     public const string MANAGE_KEY = 'widgets.manage';
 
-    /** The WP-Cron hook of the widget sync. */
-    public const string SYNC_HOOK = 'mdgbp_sync';
+    /** The WP-CLI root of the plugin's operator commands: `wp mdgbp failed ...`, `wp mdgbp recurring run ...`. */
+    public const string CLI_ROOT = 'mdgbp';
 
-    /** The schema version of the plugin's tables; raise it with every schema change. */
-    private const int SCHEMA_VERSION = 1;
+    /** The prefix of the plugin's tables, after the site's `$wpdb->prefix`. */
+    public const string TABLE_PREFIX = 'mdgbp_';
+
+    /**
+     * The schema version of the plugin's tables; raise it with every schema
+     * change. 2 adds the messenger failure table.
+     */
+    private const int SCHEMA_VERSION = 2;
 
     /**
      * Capabilities granted per role on activation and revoked on deactivation.
@@ -74,47 +81,78 @@ final class Kernel extends WpKernel
     ];
 
     /**
-     * Deactivation: the adapter's cleanup (container dump, rewrite rules),
-     * then the plugin's own: the scheduled sync and the granted capabilities.
-     * The container is not read.
+     * The deactivation hook. The adapter's {@see WpKernel::deactivate()}
+     * clears its own state (container dump, rewrite rules, the recurring
+     * schedule, parked messages) and has no hook for the plugin's, so this
+     * wrapper adds it: the capabilities the plugin granted. The container is
+     * not read.
+     *
+     * WordPress passes `$networkWide` for a network deactivation on
+     * multisite; every site of the network is then cleaned, not only the
+     * current one.
      */
-    public static function deactivatePlugin(): void
+    public static function deactivatePlugin(bool $networkWide = false): void
     {
-        self::deactivate();
+        if (!$networkWide || !is_multisite()) {
+            self::deactivateSite();
 
-        wp_clear_scheduled_hook(self::SYNC_HOOK);
-        (new CapabilityRegistrar(self::CAPABILITIES_BY_ROLE))->unregister();
+            return;
+        }
+
+        foreach (self::siteIds() as $blogId) {
+            switch_to_blog($blogId);
+            self::deactivateSite();
+            restore_current_blog();
+        }
     }
 
-    protected static function product(): WpProductOptions
+    protected static function plugin(): WpPluginOptions
     {
-        return new WpProductOptions(
+        return new WpPluginOptions(
             pluginFile: \dirname(__DIR__, 2) . '/middag-boilerplate.php',
             componentName: self::COMPONENT,
-            tablePrefix: 'mdgbp_',
+            tablePrefix: self::TABLE_PREFIX,
             schemaVersion: self::SCHEMA_VERSION,
-            capabilities: new WpCapabilityMap([self::MANAGE_KEY => self::MANAGE_CAPABILITY], [self::MANAGE_CAPABILITY]),
+            // The map's own capabilities are the ones the registrar grants,
+            // so the two cannot drift.
+            capabilities: new WpCapabilityMap([self::MANAGE_KEY => self::MANAGE_CAPABILITY], self::capabilities()->declared()),
+            failureTable: true,
         );
     }
 
     protected static function facadeBase(): string
     {
-        return ProductFacade::class;
+        return PluginFacade::class;
     }
 
     protected static function hookFacade(): string
     {
-        return ProductHookFacade::class;
+        return PluginHookFacade::class;
     }
 
     protected static function modelBase(): string
     {
-        return ProductModel::class;
+        return PluginModel::class;
     }
 
+    /**
+     * The bus: one async transport and the durable failure transport on the
+     * plugin's failure table. The async transport queues on Action Scheduler
+     * when a plugin of the site ships it, and on WP-Cron single events
+     * otherwise. The widget sync is routed to it: its recurring schedule only
+     * enqueues it, a failed run is retried, and a run that keeps failing
+     * stays in the failure table for `wp mdgbp failed show|retry|remove`.
+     */
     protected static function messengerOptions(): MessengerOptions
     {
-        return new MessengerOptions();
+        return new MessengerOptions(
+            transports: [
+                'async' => new TransportOptions('wp-action-scheduler://default'),
+                'failed' => new TransportOptions('wp-failure://default?table=' . self::TABLE_PREFIX . 'messenger_failures'),
+            ],
+            failureTransport: 'failed',
+            routing: [SyncWidgets::class => ['async']],
+        );
     }
 
     /**
@@ -127,6 +165,9 @@ final class Kernel extends WpKernel
      *   exists when a third-party plugin is active; discovering them would
      *   fail the build on a site without it. `OptionalVendorHooks` builds them
      *   by hand behind a guard.
+     *
+     * A command under `Command/` is discovered too: its `#[RecurringCommand]`
+     * puts it on the schedule, and Symfony keeps it out of the container.
      */
     protected static function moduleDirectories(): array
     {
@@ -149,14 +190,12 @@ final class Kernel extends WpKernel
 
     /**
      * The ids the WordPress callbacks of {@see wire()} read by id. The
-     * library already lists its own (`AdminRouteRegistrar`, `WpRouter`).
+     * library already lists its own (the REST and admin registrars, the
+     * router, the settings registrar, the messenger console).
      */
     protected static function hostEntries(): array
     {
         return [
-            CronRegistrar::class,
-            RestRouteRegistrar::class,
-            SyncWidgetsService::class,
             WidgetPageController::class,
             WidgetSettings::class,
         ];
@@ -167,12 +206,6 @@ final class Kernel extends WpKernel
      */
     protected static function services(ContainerBuilder $builder): void
     {
-        // REST and admin authentication seam: the WordPress session. A product
-        // that accepts tokens binds its own RequestAuthenticatorInterface here.
-        $builder->register(RequestAuthenticatorInterface::class, WpSessionAuthenticator::class)
-            ->setAutowired(true)
-        ;
-
         // Controllers generate URLs by route name through the library's
         // router, which holds the admin routes. The library registers the
         // router, its route collection and the admin entry
@@ -182,30 +215,34 @@ final class Kernel extends WpKernel
         // A safe admin request on a path of the page that no route answers
         // renders this fallback instead of the library's plain 404.
         $builder->setAlias(AdminPageFallbackInterface::class, AdminPageFallback::class);
-
-        $builder->register(RestRouteRegistrar::class, RestRouteRegistrar::class)->setAutowired(true);
-        $builder->register(CronRegistrar::class, CronRegistrar::class)->setAutowired(true);
     }
 
     /**
      * Activation runs without a container: the adapter has already brought
-     * the schema up to date. Grant the capabilities and let WordPress rebuild
-     * its rewrite rules (with the CPT) on the next request.
+     * the schema up to date and restored the recurring schedule. Grant the
+     * capabilities and let WordPress rebuild its rewrite rules (with the CPT)
+     * on the next request.
      */
     protected static function onActivate(): void
     {
-        (new CapabilityRegistrar(self::CAPABILITIES_BY_ROLE))->register();
+        self::capabilities()->register();
 
         delete_option('rewrite_rules');
     }
 
     /**
-     * Uninstall, after the adapter removed the container dump. Preservation
-     * first: by default only derived state (the scheduled sync) goes. The
-     * widget table, the notes, the settings and the capability are removed
-     * only when the site owner opts in with
+     * Uninstall, after the adapter removed what it owns: the container dump,
+     * the queued messages, the recurring schedule and the failure table.
+     * Preservation first: the widget table, the notes, the settings and the
+     * capability are removed only when the site owner opts in with
      * `define('MDGBP_UNINSTALL_PURGE', true);` in wp-config.php. On multisite
      * every site of the network is cleaned.
+     *
+     * It needs no service, so it stays here, container-free. A plugin whose
+     * uninstall needs its services (a remote API to tell, a repository with
+     * its own cleanup) lists the adapter's `PluginUninstallInterface` in
+     * {@see hostEntries()}: the kernel then boots on uninstall and runs that
+     * entry first.
      */
     protected static function onUninstall(): void
     {
@@ -215,8 +252,8 @@ final class Kernel extends WpKernel
             return;
         }
 
-        foreach (get_sites(['fields' => 'ids']) as $blogId) {
-            switch_to_blog((int) $blogId);
+        foreach (self::siteIds() as $blogId) {
+            switch_to_blog($blogId);
             self::uninstallSite();
             restore_current_blog();
         }
@@ -234,20 +271,9 @@ final class Kernel extends WpKernel
                     'menu_icon' => 'dashicons-sticky',
                 ]),
             ]);
-
-            $cron = self::get(CronRegistrar::class);
-            if ($cron instanceof CronRegistrar) {
-                $cron->addEvent(self::SYNC_HOOK, CronInterval::Hourly, static function (): void {
-                    $sync = self::get(SyncWidgetsService::class);
-                    if ($sync instanceof SyncWidgetsService) {
-                        $sync->run();
-                    }
-                });
-                $cron->register();
-            }
         });
 
-        // REST: classic controllers under the namespace middag-boilerplate/v1.
+        // REST: the controller lists its routes under middag-boilerplate/v1.
         $this->on('rest_api_init', static function (): void {
             $registrar = self::get(RestRouteRegistrar::class);
             if ($registrar instanceof RestRouteRegistrar) {
@@ -270,14 +296,7 @@ final class Kernel extends WpKernel
 
             // A native Settings API page under the same menu: the plugin is
             // not only Inertia.
-            add_submenu_page(
-                $admin->menuSlug(),
-                __('MIDDAG Boilerplate Settings', 'middag-boilerplate'),
-                __('Settings', 'middag-boilerplate'),
-                WpCapability::ManageOptions->value,
-                WidgetSettings::PAGE,
-                [$settings, 'renderPage'],
-            );
+            $settings->addPage($admin->menuSlug());
         });
 
         $this->on('admin_init', static function (): void {
@@ -301,25 +320,55 @@ final class Kernel extends WpKernel
 
             // The SPA bundle, cache-busted by the plugin version. The page
             // object itself comes from the kernel's Inertia response.
-            $assets = plugin_dir_url(self::product()->pluginFile) . 'assets/dist/';
+            $assets = plugin_dir_url(self::plugin()->pluginFile) . 'assets/dist/';
             wp_enqueue_script(self::COMPONENT, $assets . 'app.js', [], \MIDDAG_BOILERPLATE_VERSION, true);
             wp_enqueue_style(self::COMPONENT, $assets . 'style.css', [], \MIDDAG_BOILERPLATE_VERSION);
         });
+
+        // The operator commands of the bus: `wp mdgbp failed show|retry|remove`
+        // over the failure table and `wp mdgbp recurring run SyncWidgets`.
+        $this->on('cli_init', static function (): void {
+            $console = self::get(MessengerConsole::class);
+            if ($console instanceof MessengerConsole) {
+                (new MessengerCommandRegistrar($console, self::CLI_ROOT))->register();
+            }
+        });
+    }
+
+    private static function capabilities(): CapabilityRegistrar
+    {
+        return new CapabilityRegistrar(self::CAPABILITIES_BY_ROLE);
+    }
+
+    /**
+     * Every site of the network, with no page limit (`get_sites()` returns
+     * 100 by default).
+     *
+     * @return list<int>
+     */
+    private static function siteIds(): array
+    {
+        return array_map(intval(...), get_sites(['fields' => 'ids', 'number' => 0]));
+    }
+
+    private static function deactivateSite(): void
+    {
+        self::deactivate();
+
+        self::capabilities()->unregister();
     }
 
     private static function uninstallSite(): void
     {
         global $wpdb;
 
-        wp_clear_scheduled_hook(self::SYNC_HOOK);
-
         if (!\defined('MDGBP_UNINSTALL_PURGE') || \MDGBP_UNINSTALL_PURGE !== true) {
             return;
         }
 
-        $options = self::product();
+        $options = self::plugin();
 
-        foreach (['mdgbp_enabled', 'mdgbp_api_key', 'mdgbp_sync_interval', $options->versionOption()] as $option) {
+        foreach ([...WidgetSettings::OPTIONS, SyncWidgetsHandler::LAST_RUN_OPTION, $options->versionOption()] as $option) {
             delete_option($option);
         }
 
@@ -334,6 +383,6 @@ final class Kernel extends WpKernel
             wp_delete_post((int) $noteId, true);
         }
 
-        (new CapabilityRegistrar(self::CAPABILITIES_BY_ROLE))->unregister();
+        self::capabilities()->unregister();
     }
 }

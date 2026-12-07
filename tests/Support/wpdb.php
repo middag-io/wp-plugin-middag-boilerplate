@@ -11,6 +11,9 @@ if (!\defined('ARRAY_A')) {
 
 if (!class_exists('wpdb', false)) {
     // phpcs:ignore
+    // WordPress's wpdb allows dynamic properties; the adapter keeps its
+    // transaction state on it.
+    #[AllowDynamicProperties]
     class wpdb
     {
         public string $prefix = 'wp_';

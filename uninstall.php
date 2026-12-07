@@ -16,13 +16,10 @@ if (!defined('WP_UNINSTALL_PLUGIN')) {
 }
 
 // A source checkout without `composer install` has no autoloader; the main
-// file tolerates it, so deleting the plugin must too. Clear the derived state
-// that needs no library (the scheduled sync) and stop: the opt-in purge needs
-// the kernel.
+// file tolerates it, so deleting the plugin must too. The cleanup needs the
+// kernel: without it, nothing is removed.
 $middagBoilerplateAutoload = __DIR__ . '/vendor/autoload.php';
 if (!is_file($middagBoilerplateAutoload)) {
-    wp_clear_scheduled_hook('mdgbp_sync');
-
     return;
 }
 

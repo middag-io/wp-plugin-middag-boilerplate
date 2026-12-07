@@ -6,6 +6,8 @@ namespace Middag\WpBoilerplate\Tests\Unit\WordPress\Settings;
 
 use Middag\WordPress\Settings\Enum\FieldType;
 use Middag\WordPress\Settings\Field;
+use Middag\WpBoilerplate\Core\Kernel;
+use Middag\WpBoilerplate\Tests\Support\KernelHarness;
 use Middag\WpBoilerplate\WordPress\Settings\WidgetSettings;
 use Mockery;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -16,6 +18,11 @@ use function Brain\Monkey\Functions\when;
 use function Brain\Monkey\setUp;
 use function Brain\Monkey\tearDown;
 
+/**
+ * The settings page, read from the booted kernel: the library's
+ * SettingsPageRegistrar and callback gate are the real ones, only WordPress's
+ * functions are stubs.
+ */
 #[CoversClass(WidgetSettings::class)]
 final class WidgetSettingsTest extends TestCase
 {
@@ -23,17 +30,19 @@ final class WidgetSettingsTest extends TestCase
     {
         parent::setUp();
         setUp();
+        KernelHarness::setUp();
     }
 
     protected function tearDown(): void
     {
+        KernelHarness::tearDown();
         tearDown();
         parent::tearDown();
     }
 
     public function testTabsDeclareTheGeneralFields(): void
     {
-        $tabs = (new WidgetSettings())->tabs();
+        $tabs = $this->settings()->tabs();
 
         self::assertCount(1, $tabs);
         self::assertSame('general', $tabs[0]->slug);
@@ -42,12 +51,12 @@ final class WidgetSettingsTest extends TestCase
         self::assertCount(1, $sections);
 
         $names = array_map(static fn (Field $field): string => $field->name, $sections[0]->fields);
-        self::assertSame(['mdgbp_enabled', 'mdgbp_api_key', 'mdgbp_sync_interval'], $names);
+        self::assertSame(WidgetSettings::OPTIONS, $names);
     }
 
     public function testFieldTypesAndSelectOptions(): void
     {
-        $fields = (new WidgetSettings())->tabs()[0]->sections[0]->fields;
+        $fields = $this->settings()->tabs()[0]->sections[0]->fields;
 
         self::assertSame(FieldType::Checkbox, $fields[0]->type);
         self::assertSame(FieldType::Password, $fields[1]->type);
@@ -57,18 +66,19 @@ final class WidgetSettingsTest extends TestCase
 
     public function testFieldsResolveASanitizerFromTheirType(): void
     {
-        $field = (new WidgetSettings())->tabs()[0]->sections[0]->fields[0];
+        $field = $this->settings()->tabs()[0]->sections[0]->fields[0];
 
         self::assertIsCallable($field->resolveSanitizer());
     }
 
     /**
-     * register() delegates to the wp-adapter registrar, which pushes every field
-     * through the WordPress Settings API. The three declared fields register one
-     * setting + one field each, all under a single section.
+     * register() delegates to the library's registrar, which pushes every
+     * field through the WordPress Settings API, and makes the options.php save
+     * check the plugin's capability, not manage_options.
      */
-    public function testRegisterWiresTheSettingsApiForEveryField(): void
+    public function testRegisterWiresTheSettingsApiAndTheSaveCapability(): void
     {
+        $settings = $this->settings();
         $registered = [];
 
         expect('register_setting')
@@ -87,9 +97,30 @@ final class WidgetSettingsTest extends TestCase
             ->with(Mockery::type('string'), Mockery::type('string'), Mockery::type('callable'), 'middag-boilerplate-settings-general', 'mdgbp_general', Mockery::type('array'))
         ;
 
-        (new WidgetSettings())->register();
+        $settings->register();
 
-        self::assertSame(['mdgbp_enabled', 'mdgbp_api_key', 'mdgbp_sync_interval'], $registered);
+        self::assertSame(WidgetSettings::OPTIONS, $registered);
+
+        $saveCapability = KernelHarness::filterCallbacks('option_page_capability_' . WidgetSettings::OPTION_GROUP);
+        self::assertCount(1, $saveCapability);
+        self::assertSame(Kernel::MANAGE_CAPABILITY, $saveCapability[0]('manage_options'));
+    }
+
+    /**
+     * addPage() puts the page under the plugin menu with the plugin's
+     * capability, and its callback asks the gate before it renders.
+     */
+    public function testAddPageGivesTheMenuThePluginCapability(): void
+    {
+        $settings = $this->settings();
+
+        expect('add_submenu_page')
+            ->once()
+            ->with(Kernel::COMPONENT, 'MIDDAG Boilerplate Settings', 'Settings', Kernel::MANAGE_CAPABILITY, WidgetSettings::PAGE, Mockery::type('callable'))
+            ->andReturn(Kernel::COMPONENT . '_page_' . WidgetSettings::PAGE)
+        ;
+
+        $settings->addPage(Kernel::COMPONENT);
     }
 
     /**
@@ -98,6 +129,8 @@ final class WidgetSettingsTest extends TestCase
      */
     public function testRenderPageEmitsTheOptionsFormScopedToTheGeneralTab(): void
     {
+        $settings = $this->settings();
+
         when('esc_html__')->returnArg(1);
         expect('settings_fields')->once()->with(WidgetSettings::OPTION_GROUP);
         expect('do_settings_sections')->once()->with('middag-boilerplate-settings-general');
@@ -111,6 +144,16 @@ final class WidgetSettingsTest extends TestCase
             . '</div>'
         );
 
-        (new WidgetSettings())->renderPage();
+        $settings->renderPage();
+    }
+
+    private function settings(): WidgetSettings
+    {
+        KernelHarness::boot();
+
+        $settings = Kernel::get(WidgetSettings::class);
+        self::assertInstanceOf(WidgetSettings::class, $settings);
+
+        return $settings;
     }
 }
