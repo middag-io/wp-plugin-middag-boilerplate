@@ -236,7 +236,9 @@ status="$(curl -sS -b "$cookies" -o /dev/null -w '%{http_code}' -H "X-WP-Nonce: 
 [[ "$status" == '422' ]] || fail "a blank REST write answered $status, expected 422"
 echo 'wp-smoke: ok REST refuses a Subscriber and a write without the nonce, the administrator reads and writes'
 
-sub_page="$(curl -sS -b "$sub_cookies" "$base/wp-admin/admin.php?page=middag-boilerplate" || true)"
+sub_page="$(curl -sS -b "$sub_cookies" -w '\n%{http_code}' "$base/wp-admin/admin.php?page=middag-boilerplate" || true)"
+status="$(tail -n 1 <<<"$sub_page")"
+[[ "$status" == '403' ]] || fail "a Subscriber opening the admin page got $status, expected 403"
 ! grep -q 'id="middag-boilerplate-app"' <<<"$sub_page" || fail 'a Subscriber was served the admin page'
 echo 'wp-smoke: ok a Subscriber is refused on the admin page'
 
@@ -256,8 +258,38 @@ status="$(curl -sS -b "$cookies" -o /dev/null -w '%{http_code}' \
 [[ "$status" == '302' ]] || fail "the settings save answered $status, expected 302"
 [[ "$(wp_cli option get mdgbp_sync_interval)" == 'daily' ]] || fail 'the settings save did not store the sync interval'
 sub_settings="$(curl -sS -b "$sub_cookies" -w '\n%{http_code}' "$base/wp-admin/admin.php?page=middag-boilerplate-settings" || true)"
+status="$(tail -n 1 <<<"$sub_settings")"
+[[ "$status" == '403' ]] || fail "a Subscriber opening the settings page got $status, expected 403"
 ! grep -q 'name="mdgbp_sync_interval"' <<<"$sub_settings" || fail 'a Subscriber was served the settings page'
-echo 'wp-smoke: ok the settings page renders, saves through options.php and refuses a Subscriber'
+# A Subscriber posting the form with the administrator's form nonce is
+# refused by the capability check of options.php, and nothing is saved.
+status="$(curl -sS -b "$sub_cookies" -o /dev/null -w '%{http_code}' \
+    --data-urlencode 'option_page=middag_boilerplate' --data-urlencode 'action=update' \
+    --data-urlencode "_wpnonce=$form_nonce" --data-urlencode 'mdgbp_sync_interval=hourly' \
+    "$base/wp-admin/options.php")"
+[[ "$status" == '403' ]] || fail "a Subscriber settings save answered $status, expected 403"
+[[ "$(wp_cli option get mdgbp_sync_interval)" == 'daily' ]] || fail 'a Subscriber settings save changed the sync interval'
+# The save checks the plugin's capability, not manage_options: an Editor
+# granted mdgbp_manage saves, without manage_options.
+wp_cli user create editor editor@example.test --role=editor --user_pass=editor-password >/dev/null
+wp_cli cap add editor mdgbp_manage >/dev/null
+editor_cookies="$(mktemp)"
+trap 'rm -f "$sub_cookies" "$editor_cookies"; cleanup' EXIT
+curl -sS -c "$editor_cookies" -b 'wordpress_test_cookie=WP%20Cookie%20check' -o /dev/null \
+    --data-urlencode 'log=editor' --data-urlencode 'pwd=editor-password' \
+    --data-urlencode "redirect_to=$base/wp-admin/" --data-urlencode 'testcookie=1' \
+    "$base/wp-login.php"
+editor_settings="$(curl -fsS -b "$editor_cookies" "$base/wp-admin/admin.php?page=middag-boilerplate-settings")" \
+    || fail 'the settings page did not answer an Editor holding mdgbp_manage'
+editor_nonce="$(php -r 'preg_match("/name=\"_wpnonce\" value=\"([^\"]+)\"/", (string) stream_get_contents(STDIN), $m); echo $m[1] ?? "";' <<<"$editor_settings")"
+status="$(curl -sS -b "$editor_cookies" -o /dev/null -w '%{http_code}' \
+    --data-urlencode 'option_page=middag_boilerplate' --data-urlencode 'action=update' \
+    --data-urlencode "_wpnonce=$editor_nonce" --data-urlencode 'mdgbp_sync_interval=twicedaily' \
+    --data-urlencode '_wp_http_referer=/wp-admin/admin.php?page=middag-boilerplate-settings' \
+    "$base/wp-admin/options.php")"
+[[ "$status" == '302' && "$(wp_cli option get mdgbp_sync_interval)" == 'twicedaily' ]] \
+    || fail "an Editor holding mdgbp_manage could not save the settings ($status)"
+echo 'wp-smoke: ok the settings page renders and saves through options.php with mdgbp_manage; a Subscriber gets 403 on the page and on the save'
 
 # 8. The queue and the recurring command. The schedule is on WP-Cron: its
 # event dispatches the command, the routing sends it to the async transport

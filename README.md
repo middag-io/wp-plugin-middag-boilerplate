@@ -282,7 +282,9 @@ uninstall request.
   schedule and the failure table, all removed by the adapter), and destroys
   the plugin's data (the widget table, the notes, the options, the capability)
   ONLY when the owner opts in with `define('MDGBP_UNINSTALL_PURGE', true)`. On
-  multisite it cleans every site. The purge needs no service, so it runs in
+  multisite the purge cleans every site; the adapter's own cleanup (the queue,
+  the schedule, the failure table) and activation act on the current site
+  only, so activate the plugin per site rather than network-wide. The purge needs no service, so it runs in
   `onUninstall()` without booting; a plugin whose uninstall needs its services
   lists the adapter's `PluginUninstallInterface` in `hostEntries()`.
 - **Container dump.** The compiled container is cached as PHP under

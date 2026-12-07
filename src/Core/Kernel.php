@@ -231,12 +231,13 @@ final class Kernel extends WpKernel
     }
 
     /**
-     * Uninstall, after the adapter removed what it owns: the container dump,
-     * the queued messages, the recurring schedule and the failure table.
-     * Preservation first: the widget table, the notes, the settings and the
-     * capability are removed only when the site owner opts in with
-     * `define('MDGBP_UNINSTALL_PURGE', true);` in wp-config.php. On multisite
-     * every site of the network is cleaned.
+     * Uninstall, after the adapter removed what it owns on the current site:
+     * the container dump, the queued messages, the recurring schedule and the
+     * failure table. Preservation first: the widget table, the notes, the
+     * settings and the capability are removed only when the site owner opts
+     * in with `define('MDGBP_UNINSTALL_PURGE', true);` in wp-config.php. On
+     * multisite this purge cleans every site of the network; the adapter's
+     * own cleanup covers the current site only.
      *
      * It needs no service, so it stays here, container-free. A plugin whose
      * uninstall needs its services (a remote API to tell, a repository with
