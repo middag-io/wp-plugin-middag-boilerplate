@@ -10,10 +10,10 @@ use Middag\Framework\Kernel\Facade\HookFacade;
  * The plugin's string-hook facade over the framework's HookManager, in the
  * plugin's own facade slot.
  */
-final class ProductHookFacade extends HookFacade
+final class PluginHookFacade extends HookFacade
 {
     protected static function facadeSlot(): string
     {
-        return ProductFacade::class;
+        return PluginFacade::class;
     }
 }

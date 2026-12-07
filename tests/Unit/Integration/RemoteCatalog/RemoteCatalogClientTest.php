@@ -9,27 +9,27 @@ use Middag\WpBoilerplate\Integration\RemoteCatalog\RemoteCatalogClient;
 use Middag\WpBoilerplate\Integration\RemoteCatalog\RemoteCatalogConfigResolver;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\HttpClient\Exception\TransportException;
+use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\MockResponse;
 
 use function Brain\Monkey\Functions\when;
 use function Brain\Monkey\setUp;
 use function Brain\Monkey\tearDown;
 
+/**
+ * The client against Symfony's MockHttpClient: the HTTP port is injected, so
+ * no WordPress function stands in for the transport.
+ */
 #[CoversClass(RemoteCatalogClient::class)]
 final class RemoteCatalogClientTest extends TestCase
 {
-    /** @var array{url: string, args: array<string, mixed>} */
-    private array $lastRequest = ['url' => '', 'args' => []];
-
     protected function setUp(): void
     {
         parent::setUp();
         setUp();
 
         when('get_option')->justReturn(false);
-        when('is_wp_error')->justReturn(false);
-        when('wp_remote_retrieve_headers')->justReturn([]);
-        when('wp_remote_retrieve_response_code')->justReturn(200);
-        when('wp_remote_retrieve_body')->justReturn('[]');
     }
 
     protected function tearDown(): void
@@ -40,60 +40,59 @@ final class RemoteCatalogClientTest extends TestCase
 
     public function testFetchWidgetNamesMapsTheResponseAndSendsABearerToken(): void
     {
-        $this->respondWith('[{"name":"Alpha"},{"name":"Beta"},{"nope":"skip"}]');
+        $response = new MockResponse('[{"name":"Alpha"},{"name":"Beta"},{"nope":"skip"}]', ['response_headers' => ['Content-Type' => 'application/json']]);
+        $http = new MockHttpClient($response);
 
-        $names = $this->client('https://api.test/', 'tok')->fetchWidgetNames();
+        self::assertSame(['Alpha', 'Beta'], $this->client($http, 'https://api.test/', 'tok')->fetchWidgetNames());
+        self::assertSame('GET', $response->getRequestMethod());
+        self::assertSame('https://api.test/widgets', $response->getRequestUrl());
+        self::assertContains('Authorization: Bearer tok', $response->getRequestOptions()['headers']);
+    }
 
-        self::assertSame(['Alpha', 'Beta'], $names);
-        self::assertSame('GET', $this->lastRequest['args']['method'] ?? null);
-        self::assertSame('https://api.test/widgets', $this->lastRequest['url']);
+    public function testSendsNoAuthorizationWithoutAnApiKey(): void
+    {
+        $response = new MockResponse('[]');
 
-        $headers = $this->lastRequest['args']['headers'] ?? [];
-        self::assertSame('Bearer tok', $headers['Authorization'] ?? null);
+        $this->client(new MockHttpClient($response), 'https://api.test', '')->fetchWidgetNames();
+
+        foreach ($response->getRequestOptions()['headers'] as $header) {
+            self::assertStringStartsNotWith('Authorization:', $header);
+        }
     }
 
     public function testReturnsEmptyOnANonSuccessfulResponse(): void
     {
-        when('wp_remote_retrieve_response_code')->justReturn(503);
-        $this->respondWith('[{"name":"Alpha"}]');
+        $http = new MockHttpClient(new MockResponse('[{"name":"Alpha"}]', ['http_code' => 503]));
 
-        self::assertSame([], $this->client('https://api.test', 'tok')->fetchWidgetNames());
+        self::assertSame([], $this->client($http, 'https://api.test', 'tok')->fetchWidgetNames());
     }
 
     public function testNeverThrowsOnInvalidJson(): void
     {
-        $this->respondWith('not-json');
+        $http = new MockHttpClient(new MockResponse('not-json'));
 
-        self::assertSame([], $this->client('https://api.test', 'tok')->fetchWidgetNames());
+        self::assertSame([], $this->client($http, 'https://api.test', 'tok')->fetchWidgetNames());
+    }
+
+    public function testNeverThrowsOnATransportFailure(): void
+    {
+        $http = new MockHttpClient(static fn (): never => throw new TransportException('refused'));
+
+        self::assertSame([], $this->client($http, 'https://api.test', 'tok')->fetchWidgetNames());
     }
 
     public function testDoesNotCallTheApiWhenUnconfigured(): void
     {
-        $called = false;
-        when('wp_remote_request')->alias(function () use (&$called): array {
-            $called = true;
+        $http = new MockHttpClient([]);
 
-            return [];
-        });
-
-        $client = $this->client('', '');
+        $client = $this->client($http, '', '');
 
         self::assertFalse($client->isConfigured());
         self::assertSame([], $client->fetchWidgetNames());
-        self::assertFalse($called, 'no HTTP request is made without a base URL');
+        self::assertSame(0, $http->getRequestsCount(), 'no HTTP request is made without a base URL');
     }
 
-    private function respondWith(string $json): void
-    {
-        when('wp_remote_retrieve_body')->justReturn($json);
-        when('wp_remote_request')->alias(function (string $url, array $args): array {
-            $this->lastRequest = ['url' => $url, 'args' => $args];
-
-            return [];
-        });
-    }
-
-    private function client(string $baseUrl, string $apiKey): RemoteCatalogClient
+    private function client(MockHttpClient $http, string $baseUrl, string $apiKey): RemoteCatalogClient
     {
         $config = new readonly class($baseUrl, $apiKey) implements ConfigResolverInterface {
             public function __construct(
@@ -116,6 +115,6 @@ final class RemoteCatalogClientTest extends TestCase
             }
         };
 
-        return new RemoteCatalogClient(new RemoteCatalogConfigResolver($config));
+        return new RemoteCatalogClient($http, new RemoteCatalogConfigResolver($config));
     }
 }

@@ -12,7 +12,7 @@ use Middag\Framework\Persistence\OwnsModelSlot;
  * event dispatcher), bound by {@see Kernel} at boot. A model of the plugin
  * extends this class, never the framework's Model directly.
  */
-abstract class ProductModel extends Model
+abstract class PluginModel extends Model
 {
     use OwnsModelSlot;
 }

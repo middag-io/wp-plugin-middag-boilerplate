@@ -16,7 +16,7 @@ use Middag\Framework\Kernel\Contract\ConfigResolverInterface;
  *
  * The API key additionally falls back to a plaintext WordPress option
  * (`mdgbp_api_key`, set on the native Settings page) — the migration shape a
- * real product uses to move a secret from the options table to an env var
+ * real plugin uses to move a secret from the options table to an env var
  * WITHOUT breaking installs that still store it the old way.
  */
 final readonly class RemoteCatalogConfigResolver

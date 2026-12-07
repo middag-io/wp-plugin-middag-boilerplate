@@ -7,12 +7,12 @@ namespace Middag\WpBoilerplate\Tests\Integration\Core;
 use Middag\Framework\Http\HttpKernelFactory;
 use Middag\Framework\Kernel\Contract\HookManagerInterface;
 use Middag\WordPress\Admin\AdminRouteRegistrar;
+use Middag\WordPress\Bus\MessengerConsole;
 use Middag\WordPress\Http\Routing\RestRouteRegistrar;
 use Middag\WordPress\Http\Routing\WpRouter;
 use Middag\WordPress\Runtime\WpKernel;
 use Middag\WpBoilerplate\Core\Kernel;
-use Middag\WpBoilerplate\Core\ProductHookFacade;
-use Middag\WpBoilerplate\Domain\Widget\SyncWidgetsService;
+use Middag\WpBoilerplate\Core\PluginHookFacade;
 use Middag\WpBoilerplate\Integration\OptionalVendor\WidgetPanelRegistrar;
 use Middag\WpBoilerplate\Tests\Support\KernelHarness;
 use Middag\WpBoilerplate\UI\WidgetPageController;
@@ -50,9 +50,8 @@ final class KernelBootTest extends TestCase
 
         self::assertSame('middag-boilerplate', Kernel::get(WpKernel::class)->component()->componentName());
 
-        // Discovered services resolve with their whole graph (repository,
-        // connection, clock) through autowiring.
-        self::assertInstanceOf(SyncWidgetsService::class, Kernel::get(SyncWidgetsService::class));
+        // A discovered host entry resolves with its whole graph (service,
+        // repository, connection, clock) through autowiring.
         self::assertInstanceOf(WidgetPageController::class, Kernel::get(WidgetPageController::class));
 
         // The library's admin entry, the explicit definitions of services()
@@ -60,10 +59,11 @@ final class KernelBootTest extends TestCase
         self::assertInstanceOf(AdminRouteRegistrar::class, Kernel::get(AdminRouteRegistrar::class));
         self::assertInstanceOf(RestRouteRegistrar::class, Kernel::get(RestRouteRegistrar::class));
         self::assertInstanceOf(HttpKernelInterface::class, Kernel::get(HttpKernelFactory::KERNEL_ID));
+        self::assertInstanceOf(MessengerConsole::class, Kernel::get(MessengerConsole::class));
 
         // The plugin's facade slot is bound to this container: the hook
         // facade resolves the plugin's own hook manager.
-        self::assertSame(Kernel::get(HookManagerInterface::class), ProductHookFacade::getFacadeRoot());
+        self::assertSame(Kernel::get(HookManagerInterface::class), PluginHookFacade::getFacadeRoot());
 
         self::assertStringNotContainsString('failed to boot', KernelHarness::log());
     }
@@ -87,7 +87,7 @@ final class KernelBootTest extends TestCase
     {
         KernelHarness::boot();
 
-        foreach (['init', 'rest_api_init', 'admin_menu', 'admin_init', 'admin_enqueue_scripts'] as $hook) {
+        foreach (['init', 'rest_api_init', 'admin_menu', 'admin_init', 'admin_enqueue_scripts', 'cli_init'] as $hook) {
             self::assertCount(1, KernelHarness::actionCallbacks($hook), $hook);
         }
     }

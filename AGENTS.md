@@ -5,7 +5,7 @@ MIDDAG's proposed architecture for a WordPress plugin — an installable, testab
 **What this repo is NOT:**
 
 - The libraries themselves live in `middag-php-framework` / `middag-php-wordpress` / `middag-php-ui` / `middag-react`.
-- Production plugins live in their own repos (`wp-plugin-middag`, `wp-plugin-middag-account`, `wp-plugin-woocommerce-quotes`…) — this repo stays product-free.
+- A plugin built from it lives in its own repository; this repo names no other plugin.
 
 ## Git
 
@@ -20,16 +20,12 @@ Docs and commits in EN (public repo).
 
 Green before delivering: `composer check` (style + rector + stan) and the test suite (`phpunit.xml`). Fixers: `composer fix`.
 
-## Inherited rules (pointers, do not copy)
-
-- Org doctrine via docs-MCP (alias `ops`) or `docs-middag-ops`; planning/backlog in `tool-middag-planning`.
-
 ## NOT in scope / do not do without permission
 
 - Cutting releases (release-please owns versioning/changelog).
-- Adding product-specific or proprietary references — this is the public, brand-free reference.
+- Adding references to a specific plugin or to a proprietary package: this is the public, brand-free reference.
 
 ## Gotchas — READ before touching
 
-1. `bin/init.php` (`composer init-plugin` / `post-create-project-cmd`) renames the plugin skeleton on `create-project` — keep placeholders it rewrites intact.
-2. This repo is didactic surface: structure and naming ARE the product; prefer clarity over cleverness.
+1. `bin/init.php` (`composer init-plugin`) renames the plugin skeleton of a fresh clone — keep placeholders it rewrites intact.
+2. This repo is didactic surface: its structure and naming are what it teaches; prefer clarity over cleverness.

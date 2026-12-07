@@ -11,7 +11,7 @@ use Middag\Framework\Kernel\Facade\AbstractFacade;
  * to this plugin's container only. Every facade of the plugin extends it, so a
  * second plugin on the same site never reads this plugin's services.
  */
-abstract class ProductFacade extends AbstractFacade
+abstract class PluginFacade extends AbstractFacade
 {
     protected static function facadeSlot(): string
     {

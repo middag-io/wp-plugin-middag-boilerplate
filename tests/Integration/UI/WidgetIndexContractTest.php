@@ -10,7 +10,6 @@ use Middag\WordPress\Http\WpRequestFactory;
 use Middag\WordPress\Http\WpSurface;
 use Middag\WpBoilerplate\Core\Kernel;
 use Middag\WpBoilerplate\Tests\Support\KernelHarness;
-use Middag\WpBoilerplate\UI\NonceSharedProps;
 use Middag\WpBoilerplate\UI\WidgetPageController;
 use PHPUnit\Framework\TestCase;
 use stdClass;
@@ -46,7 +45,7 @@ final class WidgetIndexContractTest extends TestCase
             'is_user_logged_in' => true,
             'get_current_user_id' => 1,
             'current_user_can' => static fn (string $capability): bool => $capability === Kernel::MANAGE_CAPABILITY,
-            'wp_create_nonce' => static fn (string $action): string => $action === 'middag-boilerplate:middag' ? 'nonce-123' : 'other',
+            'wp_create_nonce' => static fn (string $action): string => $action === 'middag-boilerplate:middag_boilerplate' ? 'nonce-123' : 'other',
             'wp_is_serving_rest_request' => false,
             'get_translations_for_domain' => static fn (): object => new stdClass(),
             'translate' => static fn (string $text): string => $text,
@@ -96,7 +95,9 @@ final class WidgetIndexContractTest extends TestCase
         /** @var array{component: string, props: array<string, mixed>} $page */
         $page = json_decode((string) $response->getContent(), true, flags: \JSON_THROW_ON_ERROR);
         self::assertSame('Widgets/Index', $page['component']);
-        self::assertSame('nonce-123', $page['props'][NonceSharedProps::PROP]);
+        // The adapter shares the nonce the SPA echoes in X-WP-Nonce, once the
+        // gate granted the page.
+        self::assertSame('nonce-123', $page['props']['csrfToken']);
 
         $contract = (string) json_encode($page['props']['contract']);
         self::assertStringContainsString('widget.index', $contract);

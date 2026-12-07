@@ -12,7 +12,7 @@ use OptionalVendor\Widgets\PanelBase;
 /**
  * PEGADINHA #1 — a class that `extends` a base provided ONLY by an optional
  * third-party plugin (here the fictional `OptionalVendor\Widgets\PanelBase`;
- * in a real product it is `WC_Email`, `ElementorPro\...\Action_Base`, ...).
+ * in a real plugin it is `WC_Email`, `ElementorPro\...\Action_Base`, ...).
  *
  * On a site WITHOUT that plugin the base class does not exist, so:
  *  1. service discovery must NOT scan this file — reflecting the class would

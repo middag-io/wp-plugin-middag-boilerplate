@@ -49,7 +49,9 @@ final class WidgetStoreMapRequestPayloadTest extends TestCase
             'is_user_logged_in' => true,
             'get_current_user_id' => 1,
             'current_user_can' => static fn (string $capability): bool => $capability === Kernel::MANAGE_CAPABILITY,
-            'wp_verify_nonce' => static fn (string $nonce, string $action): int => $nonce === 'valid-nonce' && $action === 'middag-boilerplate:middag' ? 1 : 0,
+            'wp_verify_nonce' => static fn (string $nonce, string $action): int => $nonce === 'valid-nonce' && $action === 'middag-boilerplate:middag_boilerplate' ? 1 : 0,
+            // The framework shares the token of the route on every main request.
+            'wp_create_nonce' => 'valid-nonce',
             'wp_is_serving_rest_request' => false,
             'wp_unslash' => static fn (mixed $value): mixed => self::unslash($value),
             'sanitize_text_field' => static fn (string $value): string => trim($value),

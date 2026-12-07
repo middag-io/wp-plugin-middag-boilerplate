@@ -9,14 +9,21 @@
 # WORDPRESS_DB_NAME, WORDPRESS_DB_USER and WORDPRESS_DB_PASSWORD, links this
 # checkout into wp-content/plugins, then proves over HTTP against the PHP
 # built-in server:
-#   1. the plugin activates and creates its table;
+#   1. the plugin activates and creates its tables (widgets and the
+#      messenger failure table) and its recurring schedule;
 #   2. the admin page answers with the Inertia mount node and the widget list
 #      contract; its XHR refuses a POST without the nonce, answers 405 to a
 #      method the route does not declare, renders the plugin's 404 fallback
 #      for a path no route answers, stores a form-urlencoded O'Brien as
 #      O'Brien (not O\'Brien) and stores a JSON POST;
-#   3. a REST route answers (public read) and refuses an anonymous write;
-#   4. a logged-in Subscriber is refused on REST and on the admin page.
+#   3. REST: an anonymous read and write answer 401, a Subscriber 403, a
+#      cookie request without the wp_rest nonce 401 (WordPress treats it as
+#      anonymous), the administrator reads and writes;
+#   4. the native settings page renders for the administrator, saves through
+#      options.php, and is refused to a Subscriber;
+#   5. the queue: the recurring WP-Cron event enqueues the sync on the async
+#      transport, the queued run records its result, `wp mdgbp recurring run
+#      SyncWidgets` runs it now, and the failure table is empty.
 #
 # The database is installed from scratch: point it at a database used for
 # nothing else. Needs php, curl, unzip and wp-cli (`wp`) on the PATH, and
@@ -105,7 +112,9 @@ ln -sfn "$plugin_dir" "$target/wp-content/plugins/middag-boilerplate"
 wp_cli plugin activate middag-boilerplate >/dev/null || fail 'the plugin did not activate'
 [[ "$(wp_cli db query "SHOW TABLES LIKE 'wp_mdgbp_widget'" --skip-column-names)" == 'wp_mdgbp_widget' ]] \
     || fail 'activation did not create wp_mdgbp_widget'
-echo 'wp-smoke: ok activation creates the widget table'
+[[ "$(wp_cli db query "SHOW TABLES LIKE 'wp_mdgbp_messenger_failures'" --skip-column-names)" == 'wp_mdgbp_messenger_failures' ]] \
+    || fail 'activation did not create wp_mdgbp_messenger_failures'
+echo 'wp-smoke: ok activation creates the widget and failure tables'
 
 # 4. HTTP server.
 php -S "127.0.0.1:$port" -t "$target" >"$server_log" 2>&1 &
@@ -130,9 +139,9 @@ echo 'wp-smoke: ok the admin page renders the Inertia mount node'
 nonce="$(php -r '
     preg_match("/data-page=\"([^\"]*)\"/", (string) stream_get_contents(STDIN), $m);
     $page = json_decode(html_entity_decode($m[1] ?? ""), true);
-    echo is_array($page) ? ($page["props"]["wpNonce"] ?? "") : "";
+    echo is_array($page) ? ($page["props"]["csrfToken"] ?? "") : "";
 ' <<<"$page")"
-[[ -n "$nonce" ]] || fail 'the page object carries no wpNonce'
+[[ -n "$nonce" ]] || fail 'the page object carries no csrfToken'
 
 # A POST without the nonce is refused; with the nonce it is accepted.
 status="$(curl -sS -b "$cookies" -o /dev/null -w '%{http_code}' -H 'X-Inertia: true' \
@@ -182,16 +191,14 @@ status="$(curl -sS -b "$cookies" -o /dev/null -w '%{http_code}' -H 'X-Inertia: t
     || fail 'the JSON POST did not store the widget'
 echo 'wp-smoke: ok a JSON POST stores the widget'
 
-# 6. REST: public read answers, anonymous write is refused.
+# 6. REST: every route needs the widgets.manage capability.
 rest="$base/index.php?rest_route=/middag-boilerplate/v1/widgets"
-body="$(curl -fsS "$rest")" || fail 'the public REST read failed'
-grep -q 'Smoke widget' <<<"$body" || fail 'the REST list does not carry the stored widget'
+status="$(curl -sS -o /dev/null -w '%{http_code}' "$rest")"
+[[ "$status" == '401' ]] || fail "an anonymous REST read answered $status, expected 401"
 status="$(curl -sS -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{"name":"anon"}' "$rest")"
-[[ "$status" =~ ^40[13]$ ]] || fail "an anonymous REST write answered $status, expected 401 or 403"
-echo 'wp-smoke: ok REST read is public and an anonymous write is refused'
+[[ "$status" == '401' ]] || fail "an anonymous REST write answered $status, expected 401"
+echo 'wp-smoke: ok an anonymous REST read and write answer 401'
 
-# 7. Capability: a logged-in Subscriber is refused on REST and on the admin
-# page, the administrator is accepted on REST (with the wp_rest nonce).
 wp_cli user create subscriber subscriber@example.test --role=subscriber \
     --user_pass=subscriber-password >/dev/null
 sub_cookies="$(mktemp)"
@@ -205,18 +212,116 @@ sub_nonce="$(curl -fsS -b "$sub_cookies" "$base/wp-admin/admin-ajax.php?action=r
 admin_nonce="$(curl -fsS -b "$cookies" "$base/wp-admin/admin-ajax.php?action=rest-nonce")"
 [[ -n "$sub_nonce" && -n "$admin_nonce" ]] || fail 'could not get the wp_rest nonces'
 
+status="$(curl -sS -b "$sub_cookies" -o /dev/null -w '%{http_code}' -H "X-WP-Nonce: $sub_nonce" "$rest")"
+[[ "$status" == '403' ]] || fail "a Subscriber REST read answered $status, expected 403"
 status="$(curl -sS -b "$sub_cookies" -o /dev/null -w '%{http_code}' -H "X-WP-Nonce: $sub_nonce" \
     -H 'Content-Type: application/json' -d '{"name":"subscriber widget"}' "$rest")"
 [[ "$status" == '403' ]] || fail "a Subscriber REST write answered $status, expected 403"
 [[ "$(wp_cli db query "SELECT COUNT(*) FROM wp_mdgbp_widget WHERE name='subscriber widget'" --skip-column-names)" == '0' ]] \
     || fail 'the refused Subscriber write stored a widget'
 
+status="$(curl -sS -b "$cookies" -o /dev/null -w '%{http_code}' \
+    -H 'Content-Type: application/json' -d '{"name":"no nonce widget"}' "$rest")"
+# WordPress drops a login cookie that comes without the wp_rest nonce: the
+# request is anonymous.
+[[ "$status" == '401' ]] || fail "an administrator cookie write without the nonce answered $status, expected 401"
+
+body="$(curl -fsS -b "$cookies" -H "X-WP-Nonce: $admin_nonce" "$rest")" || fail 'the administrator REST read failed'
+grep -q 'Smoke widget' <<<"$body" || fail 'the REST list does not carry the stored widget'
 status="$(curl -sS -b "$cookies" -o /dev/null -w '%{http_code}' -H "X-WP-Nonce: $admin_nonce" \
     -H 'Content-Type: application/json' -d '{"name":"admin widget"}' "$rest")"
 [[ "$status" == '201' ]] || fail "an administrator REST write answered $status, expected 201"
+status="$(curl -sS -b "$cookies" -o /dev/null -w '%{http_code}' -H "X-WP-Nonce: $admin_nonce" \
+    -H 'Content-Type: application/json' -d '{"name":"  "}' "$rest")"
+[[ "$status" == '422' ]] || fail "a blank REST write answered $status, expected 422"
+echo 'wp-smoke: ok REST refuses a Subscriber and a write without the nonce, the administrator reads and writes'
 
-sub_page="$(curl -sS -b "$sub_cookies" "$base/wp-admin/admin.php?page=middag-boilerplate" || true)"
+sub_page="$(curl -sS -b "$sub_cookies" -w '\n%{http_code}' "$base/wp-admin/admin.php?page=middag-boilerplate" || true)"
+status="$(tail -n 1 <<<"$sub_page")"
+[[ "$status" == '403' ]] || fail "a Subscriber opening the admin page got $status, expected 403"
 ! grep -q 'id="middag-boilerplate-app"' <<<"$sub_page" || fail 'a Subscriber was served the admin page'
-echo 'wp-smoke: ok a Subscriber is refused on REST and on the admin page, the administrator may write'
+echo 'wp-smoke: ok a Subscriber is refused on the admin page'
+
+# 7. The native settings page: rendered, saved through options.php, refused
+# to a Subscriber.
+settings="$(curl -fsS -b "$cookies" "$base/wp-admin/admin.php?page=middag-boilerplate-settings")" \
+    || fail 'the settings page did not answer the administrator'
+grep -q 'name="mdgbp_sync_interval"' <<<"$settings" || fail 'the settings page has no sync interval field'
+form_nonce="$(php -r 'preg_match("/name=\"_wpnonce\" value=\"([^\"]+)\"/", (string) stream_get_contents(STDIN), $m); echo $m[1] ?? "";' <<<"$settings")"
+[[ -n "$form_nonce" ]] || fail 'the settings form carries no _wpnonce'
+status="$(curl -sS -b "$cookies" -o /dev/null -w '%{http_code}' \
+    --data-urlencode 'option_page=middag_boilerplate' --data-urlencode 'action=update' \
+    --data-urlencode "_wpnonce=$form_nonce" --data-urlencode 'mdgbp_sync_interval=daily' \
+    --data-urlencode 'mdgbp_enabled=1' \
+    --data-urlencode '_wp_http_referer=/wp-admin/admin.php?page=middag-boilerplate-settings' \
+    "$base/wp-admin/options.php")"
+[[ "$status" == '302' ]] || fail "the settings save answered $status, expected 302"
+[[ "$(wp_cli option get mdgbp_sync_interval)" == 'daily' ]] || fail 'the settings save did not store the sync interval'
+sub_settings="$(curl -sS -b "$sub_cookies" -w '\n%{http_code}' "$base/wp-admin/admin.php?page=middag-boilerplate-settings" || true)"
+status="$(tail -n 1 <<<"$sub_settings")"
+[[ "$status" == '403' ]] || fail "a Subscriber opening the settings page got $status, expected 403"
+! grep -q 'name="mdgbp_sync_interval"' <<<"$sub_settings" || fail 'a Subscriber was served the settings page'
+# A Subscriber posting the form with the administrator's form nonce is
+# refused by the capability check of options.php, and nothing is saved.
+status="$(curl -sS -b "$sub_cookies" -o /dev/null -w '%{http_code}' \
+    --data-urlencode 'option_page=middag_boilerplate' --data-urlencode 'action=update' \
+    --data-urlencode "_wpnonce=$form_nonce" --data-urlencode 'mdgbp_sync_interval=hourly' \
+    "$base/wp-admin/options.php")"
+[[ "$status" == '403' ]] || fail "a Subscriber settings save answered $status, expected 403"
+[[ "$(wp_cli option get mdgbp_sync_interval)" == 'daily' ]] || fail 'a Subscriber settings save changed the sync interval'
+# The save checks the plugin's capability, not manage_options: an Editor
+# granted mdgbp_manage saves, without manage_options.
+wp_cli user create editor editor@example.test --role=editor --user_pass=editor-password >/dev/null
+wp_cli cap add editor mdgbp_manage >/dev/null
+editor_cookies="$(mktemp)"
+trap 'rm -f "$sub_cookies" "$editor_cookies"; cleanup' EXIT
+curl -sS -c "$editor_cookies" -b 'wordpress_test_cookie=WP%20Cookie%20check' -o /dev/null \
+    --data-urlencode 'log=editor' --data-urlencode 'pwd=editor-password' \
+    --data-urlencode "redirect_to=$base/wp-admin/" --data-urlencode 'testcookie=1' \
+    "$base/wp-login.php"
+editor_settings="$(curl -fsS -b "$editor_cookies" "$base/wp-admin/admin.php?page=middag-boilerplate-settings")" \
+    || fail 'the settings page did not answer an Editor holding mdgbp_manage'
+editor_nonce="$(php -r 'preg_match("/name=\"_wpnonce\" value=\"([^\"]+)\"/", (string) stream_get_contents(STDIN), $m); echo $m[1] ?? "";' <<<"$editor_settings")"
+status="$(curl -sS -b "$editor_cookies" -o /dev/null -w '%{http_code}' \
+    --data-urlencode 'option_page=middag_boilerplate' --data-urlencode 'action=update' \
+    --data-urlencode "_wpnonce=$editor_nonce" --data-urlencode 'mdgbp_sync_interval=twicedaily' \
+    --data-urlencode '_wp_http_referer=/wp-admin/admin.php?page=middag-boilerplate-settings' \
+    "$base/wp-admin/options.php")"
+[[ "$status" == '302' && "$(wp_cli option get mdgbp_sync_interval)" == 'twicedaily' ]] \
+    || fail "an Editor holding mdgbp_manage could not save the settings ($status)"
+echo 'wp-smoke: ok the settings page renders and saves through options.php with mdgbp_manage; a Subscriber gets 403 on the page and on the save'
+
+# 8. The queue and the recurring command. The schedule is on WP-Cron: its
+# event dispatches the command, the routing sends it to the async transport
+# (WP-Cron single events without Action Scheduler), and the queued run
+# records the sync. `wp mdgbp recurring run` is the operator's run, inline.
+expected="$(wp_cli db query "SELECT COUNT(*) FROM wp_mdgbp_widget WHERE status='active'" --skip-column-names)"
+last_active() {
+    wp_cli option get mdgbp_last_sync --format=json 2>/dev/null \
+        | php -r '$v = json_decode((string) stream_get_contents(STDIN), true); echo is_array($v) ? ($v["active"] ?? "") : "";'
+}
+# Activation schedules the hourly reconcile, which writes the plan to WP-Cron
+# (never on a front, admin or REST request).
+wp_cli cron event list --fields=hook --format=csv | grep -q '^middag-boilerplate_recurring_reconcile$' \
+    || fail 'activation did not schedule the recurring reconcile'
+wp_cli cron event run middag-boilerplate_recurring_reconcile >/dev/null || fail 'the recurring reconcile failed'
+recurring_hook="$(wp_cli cron event list --fields=hook --format=csv | grep '^middag-boilerplate_recurring_' | grep -v '_reconcile$' | head -n 1)"
+[[ -n "$recurring_hook" ]] || fail 'no recurring event of the plugin is scheduled on WP-Cron'
+wp_cli option delete mdgbp_last_sync >/dev/null 2>&1 || true
+wp_cli cron event run "$recurring_hook" >/dev/null || fail "the recurring event $recurring_hook failed"
+[[ -z "$(last_active)" ]] || fail 'the scheduled sync ran inline; it should only be queued'
+wp_cli cron event list --fields=hook --format=csv | grep -q '^middag-boilerplate_messenger_envelope' \
+    || fail 'the scheduled sync was not queued on the async transport'
+wp_cli cron event run middag-boilerplate_messenger_envelope >/dev/null || fail 'the queued run failed'
+[[ "$(last_active)" == "$expected" ]] || fail "the queued sync recorded '$(last_active)' active widgets, expected $expected"
+echo 'wp-smoke: ok the recurring event queues the sync and the queued run records it'
+
+wp_cli option delete mdgbp_last_sync >/dev/null 2>&1 || true
+wp_cli mdgbp recurring run SyncWidgets >/dev/null || fail 'wp mdgbp recurring run SyncWidgets failed'
+[[ "$(last_active)" == "$expected" ]] || fail 'wp mdgbp recurring run did not run the sync'
+wp_cli mdgbp failed show >/dev/null || fail 'wp mdgbp failed show failed'
+[[ "$(wp_cli db query 'SELECT COUNT(*) FROM wp_mdgbp_messenger_failures' --skip-column-names)" == '0' ]] \
+    || fail 'the failure table is not empty'
+echo 'wp-smoke: ok wp mdgbp recurring run runs the sync now and the failure table is empty'
 
 echo 'wp-smoke: passed'

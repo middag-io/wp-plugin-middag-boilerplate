@@ -40,7 +40,7 @@ final class KernelHarness
         self::$filters = [];
         // The stored schema version equals the kernel's: the boot does not
         // touch the database.
-        self::$options = ['mdgbp_schema_version' => 1];
+        self::$options = ['mdgbp_schema_version' => 2];
 
         // The kernel's fallback logger writes to the PHP error log; keep it
         // out of the test output.
@@ -98,6 +98,19 @@ final class KernelHarness
             'has_filter' => false,
             'remove_action' => true,
             'remove_filter' => true,
+            // The boot schedules the session sweep and reconciles the
+            // recurring schedule on WP-Cron; nothing is scheduled yet.
+            'wp_next_scheduled' => false,
+            'wp_schedule_event' => true,
+            'wp_schedule_single_event' => true,
+            'wp_get_scheduled_event' => false,
+            'wp_unschedule_event' => true,
+            'wp_clear_scheduled_hook' => 0,
+            'wp_get_schedules' => ['hourly' => ['interval' => 3600, 'display' => 'Once Hourly']],
+            'wp_doing_cron' => false,
+            '_get_cron_array' => [],
+            'wp_unschedule_hook' => 0,
+            'sanitize_key' => static fn (string $key): string => (string) preg_replace('/[^a-z0-9_\-]/', '', strtolower($key)),
         ]);
     }
 

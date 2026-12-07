@@ -65,7 +65,7 @@ final class HookRegistersDiscoveredTest extends TestCase
         self::assertSame('activeWidgetCount', $callbacks[0][1]);
     }
 
-    public function testAFailedBootLeavesNoHookOfTheProduct(): void
+    public function testAFailedBootLeavesNoHookOfThePlugin(): void
     {
         // A broken database version option makes the schema upgrade throw
         // before the hook classes run: the kernel stays inert.

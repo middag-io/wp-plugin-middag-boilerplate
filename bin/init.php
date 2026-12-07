@@ -80,6 +80,7 @@ const EXAMPLE_PATHS = [
     'src/WordPress/Hook/DemoHooks.php',
     'src/WordPress/Hook/OptionalVendorHooks.php',
     'src/WordPress/Listener',
+    'src/WordPress/Message',
     'tests/Integration/Api/V1',
     'tests/Integration/UI',
     'tests/Integration/WordPress',
@@ -461,10 +462,9 @@ if ($flags['minimal']) {
     }
     out('  NOTE: with --minimal you must trim src/Core/Kernel.php (hostEntries(),');
     out('        services() and wire()) and the UI entry to stop referencing the');
-    out('        removed example classes. src/UI/AdminPageFallback.php and');
-    out('        src/UI/NonceSharedProps.php are kept: they belong to the admin');
-    out('        page (its 404 fallback, which names no route, and its nonce), not');
-    out('        to the example domain.');
+    out('        removed example classes. src/UI/AdminPageFallback.php is kept:');
+    out('        it is the admin page\'s 404 fallback, which names no route, not');
+    out('        part of the example domain.');
 }
 
 // Renaming the namespace shortens/re-sorts the plugin's own `use` imports, so

@@ -23,8 +23,8 @@
   "require": {
     "php": "^8.3",
     "composer/installers": "^2.3",
-    "middag-io/framework": "^2.0.0-rc.12",
-    "middag-io/wordpress": "^2.0.0-rc.5"
+    "middag-io/framework": "^2.0.0-rc.21",
+    "middag-io/wordpress": "^2.0.0-rc.10"
   },
   "require-dev": {
     "brain/monkey": "^2.6",
@@ -46,7 +46,7 @@
   },
   "extra": {
     "installer-name": "middag-boilerplate",
-    "_comment:vendor-isolation": "This OSS reference does NOT prefix its vendor tree. Prefixing Symfony DI alone is incoherent because middag-io/framework exposes Symfony DI types in its public API (BootstrapInterface::configure(ContainerBuilder)) and is not prefixed alongside it. A production plugin that must coexist with other plugins bundling a different framework/Symfony scopes the WHOLE graph (middag-io/framework + Symfony + PSR) with PHP-Scoper at build time — see README 'Vendor isolation'. That is a product-build concern, deliberately not demonstrated here to keep the reference coherent."
+    "_comment:vendor-isolation": "This OSS reference does NOT prefix its vendor tree. Prefixing Symfony DI alone is incoherent because middag-io/framework exposes Symfony DI types in its public API (BootstrapInterface::configure(ContainerBuilder)) and is not prefixed alongside it. A production plugin that must coexist with other plugins bundling a different framework/Symfony scopes the WHOLE graph (middag-io/framework + Symfony + PSR) with PHP-Scoper at build time — see README 'Vendor isolation'. That is a build concern of the shipped plugin, deliberately not demonstrated here to keep the reference coherent."
   },
   "config": {
     "allow-plugins": {
