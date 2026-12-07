@@ -43,10 +43,12 @@ final class PluginHeaderTest extends TestCase
         ), 'The main plugin file must define the ' . self::VERSION_CONST . ' const.');
         $const = $constMatch[1];
 
+        // A semver release or pre-release (2.0.0, 2.0.0-rc.1), which
+        // version_compare() orders as WordPress's update checks expect.
         self::assertMatchesRegularExpression(
-            '/^\d+\.\d+\.\d+$/',
+            '/^\d+\.\d+\.\d+(?:-[0-9A-Za-z]+(?:\.[0-9A-Za-z]+)*)?$/',
             $header,
-            'The WordPress-parsed "Version:" header must be a clean semver — an '
+            'The WordPress-parsed "Version:" header must be a clean semver, with an optional pre-release; an '
             . 'inline "// x-release-please-version" annotation would corrupt it. '
             . 'Use release-please block markers on their own lines instead.'
         );
