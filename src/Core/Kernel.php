@@ -44,8 +44,9 @@ use wpdb;
  * ({@see SyncWidgets}), queued and retried by the adapter's transport.
  *
  * The main file calls {@see init()} on `plugins_loaded`, {@see activate()} and
- * {@see deactivatePlugin()} as the lifecycle hooks; `uninstall.php` calls
- * {@see uninstall()}.
+ * {@see deactivate()} as the lifecycle hooks; `uninstall.php` calls
+ * {@see uninstall()}. On multisite the adapter runs them on every site the
+ * plugin is on, and the hooks below once per site.
  */
 final class Kernel extends WpKernel
 {
@@ -79,32 +80,6 @@ final class Kernel extends WpKernel
     private const array CAPABILITIES_BY_ROLE = [
         'administrator' => [self::MANAGE_CAPABILITY],
     ];
-
-    /**
-     * The deactivation hook. The adapter's {@see WpKernel::deactivate()}
-     * clears its own state (container dump, rewrite rules, the recurring
-     * schedule, parked messages) and has no hook for the plugin's, so this
-     * wrapper adds it: the capabilities the plugin granted. The container is
-     * not read.
-     *
-     * WordPress passes `$networkWide` for a network deactivation on
-     * multisite; every site of the network is then cleaned, not only the
-     * current one.
-     */
-    public static function deactivatePlugin(bool $networkWide = false): void
-    {
-        if (!$networkWide || !is_multisite()) {
-            self::deactivateSite();
-
-            return;
-        }
-
-        foreach (self::siteIds() as $blogId) {
-            switch_to_blog($blogId);
-            self::deactivateSite();
-            restore_current_blog();
-        }
-    }
 
     protected static function plugin(): WpPluginOptions
     {
@@ -231,13 +206,22 @@ final class Kernel extends WpKernel
     }
 
     /**
-     * Uninstall, after the adapter removed what it owns on the current site:
+     * Deactivation, after the adapter's own (container dump, rewrite rules,
+     * the recurring schedule, parked messages): revoke the capabilities the
+     * plugin granted. The container is not read.
+     */
+    protected static function onDeactivate(): void
+    {
+        self::capabilities()->unregister();
+    }
+
+    /**
+     * Uninstall, on each site, after the adapter removed what it owns there:
      * the container dump, the queued messages, the recurring schedule and the
      * failure table. Preservation first: the widget table, the notes, the
      * settings and the capability are removed only when the site owner opts
-     * in with `define('MDGBP_UNINSTALL_PURGE', true);` in wp-config.php. On
-     * multisite this purge cleans every site of the network; the adapter's
-     * own cleanup covers the current site only.
+     * in with `define('MDGBP_UNINSTALL_PURGE', true);` in wp-config.php. The
+     * adapter runs it on every site of the network, so it loops over none.
      *
      * It needs no service, so it stays here, container-free. A plugin whose
      * uninstall needs its services (a remote API to tell, a repository with
@@ -247,17 +231,30 @@ final class Kernel extends WpKernel
      */
     protected static function onUninstall(): void
     {
-        if (!is_multisite()) {
-            self::uninstallSite();
+        global $wpdb;
 
+        if (!\defined('MDGBP_UNINSTALL_PURGE') || \MDGBP_UNINSTALL_PURGE !== true) {
             return;
         }
 
-        foreach (self::siteIds() as $blogId) {
-            switch_to_blog($blogId);
-            self::uninstallSite();
-            restore_current_blog();
+        $options = self::plugin();
+
+        foreach ([...WidgetSettings::OPTIONS, SyncWidgetsHandler::LAST_RUN_OPTION, $options->versionOption()] as $option) {
+            delete_option($option);
         }
+
+        // The table name is built from the site prefix and constants, never
+        // from input.
+        if ($wpdb instanceof wpdb) {
+            $wpdb->query('DROP TABLE IF EXISTS `' . $wpdb->prefix . $options->tablePrefix . 'widget`');
+        }
+
+        $noteIds = get_posts(['post_type' => 'mdgbp_note', 'post_status' => 'any', 'numberposts' => -1, 'fields' => 'ids']);
+        foreach ($noteIds as $noteId) {
+            wp_delete_post((int) $noteId, true);
+        }
+
+        self::capabilities()->unregister();
     }
 
     protected function wire(): void
@@ -339,51 +336,5 @@ final class Kernel extends WpKernel
     private static function capabilities(): CapabilityRegistrar
     {
         return new CapabilityRegistrar(self::CAPABILITIES_BY_ROLE);
-    }
-
-    /**
-     * Every site of the network, with no page limit (`get_sites()` returns
-     * 100 by default).
-     *
-     * @return list<int>
-     */
-    private static function siteIds(): array
-    {
-        return array_map(intval(...), get_sites(['fields' => 'ids', 'number' => 0]));
-    }
-
-    private static function deactivateSite(): void
-    {
-        self::deactivate();
-
-        self::capabilities()->unregister();
-    }
-
-    private static function uninstallSite(): void
-    {
-        global $wpdb;
-
-        if (!\defined('MDGBP_UNINSTALL_PURGE') || \MDGBP_UNINSTALL_PURGE !== true) {
-            return;
-        }
-
-        $options = self::plugin();
-
-        foreach ([...WidgetSettings::OPTIONS, SyncWidgetsHandler::LAST_RUN_OPTION, $options->versionOption()] as $option) {
-            delete_option($option);
-        }
-
-        // The table name is built from the site prefix and constants, never
-        // from input.
-        if ($wpdb instanceof wpdb) {
-            $wpdb->query('DROP TABLE IF EXISTS `' . $wpdb->prefix . $options->tablePrefix . 'widget`');
-        }
-
-        $noteIds = get_posts(['post_type' => 'mdgbp_note', 'post_status' => 'any', 'numberposts' => -1, 'fields' => 'ids']);
-        foreach ($noteIds as $noteId) {
-            wp_delete_post((int) $noteId, true);
-        }
-
-        self::capabilities()->unregister();
     }
 }

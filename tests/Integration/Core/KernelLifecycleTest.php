@@ -65,7 +65,7 @@ final class KernelLifecycleTest extends TestCase
         $administrator->shouldReceive('remove_cap')->once()->with(Kernel::MANAGE_CAPABILITY);
         when('get_role')->alias(static fn (string $role): ?object => $role === 'administrator' ? $administrator : null);
 
-        Kernel::deactivatePlugin();
+        Kernel::deactivate();
 
         self::assertArrayNotHasKey('rewrite_rules', KernelHarness::$options);
     }
@@ -74,7 +74,7 @@ final class KernelLifecycleTest extends TestCase
     {
         when('is_multisite')->justReturn(true);
         // Every site, past get_sites()'s default page of 100.
-        expect('get_sites')->once()->with(['fields' => 'ids', 'number' => 0])->andReturn(['1', '2', '101']);
+        expect('get_sites')->once()->with(['fields' => 'ids', 'number' => 0, 'network_id' => 1])->andReturn(['1', '2', '101']);
 
         /** @var list<int> $switched */
         $switched = [];
@@ -89,7 +89,7 @@ final class KernelLifecycleTest extends TestCase
         $administrator->shouldReceive('remove_cap')->times(3)->with(Kernel::MANAGE_CAPABILITY);
         when('get_role')->alias(static fn (string $role): ?object => $role === 'administrator' ? $administrator : null);
 
-        Kernel::deactivatePlugin(true);
+        Kernel::deactivate(true);
 
         self::assertSame([1, 2, 101], $switched);
     }
@@ -104,7 +104,7 @@ final class KernelLifecycleTest extends TestCase
         $administrator->shouldReceive('remove_cap')->once()->with(Kernel::MANAGE_CAPABILITY);
         when('get_role')->alias(static fn (string $role): ?object => $role === 'administrator' ? $administrator : null);
 
-        Kernel::deactivatePlugin(false);
+        Kernel::deactivate(false);
 
         $this->addToAssertionCount(Mockery::getContainer()->mockery_getExpectationCount());
     }

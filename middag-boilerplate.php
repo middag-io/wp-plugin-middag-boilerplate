@@ -46,10 +46,11 @@ if (!is_file($middagBoilerplateAutoload)) {
 require $middagBoilerplateAutoload;
 
 // Lifecycle: activation brings the schema up to date and grants the
-// capabilities; deactivation clears the container dump, the scheduled sync and
-// the capabilities. Neither builds the container.
+// capabilities; deactivation clears the container dump, the recurring schedule
+// and the capabilities. Neither builds the container. WordPress passes
+// $network_wide, and the adapter then acts on every site of the network.
 register_activation_hook(__FILE__, [Kernel::class, 'activate']);
-register_deactivation_hook(__FILE__, [Kernel::class, 'deactivatePlugin']);
+register_deactivation_hook(__FILE__, [Kernel::class, 'deactivate']);
 
 // Boot on plugins_loaded, never at file scope, so the container is built after
 // WordPress and every other plugin's classes are available. A failed boot
