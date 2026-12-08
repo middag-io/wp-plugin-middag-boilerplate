@@ -66,9 +66,13 @@ final class WidgetRepository extends AbstractRepository implements WidgetReposit
         );
     }
 
+    /**
+     * The logical name: the query builder writes the physical one through the
+     * connection's dialect, and the adapter prefixes every name it is given.
+     */
     protected function table(): string
     {
-        return $this->connection->dialect()->table(self::LOGICAL_TABLE);
+        return self::LOGICAL_TABLE;
     }
 
     /**
