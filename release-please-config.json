@@ -7,6 +7,9 @@
   "packages": {
     ".": {
       "package-name": "middag-io/wp-boilerplate",
+      "versioning": "prerelease",
+      "prerelease-type": "rc",
+      "prerelease": true,
       "changelog-path": "CHANGELOG.md",
       "extra-files": ["middag-boilerplate.php"]
     }
