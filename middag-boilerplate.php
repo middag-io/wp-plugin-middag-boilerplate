@@ -5,7 +5,7 @@
  * Plugin URI:        https://github.com/middag-io/wp-plugin-middag-boilerplate
  * Description:       MIDDAG's reference architecture for a WordPress plugin — composes the OSS framework, WordPress adapter, and UI libraries end to end.
  * x-release-please-start-version
- * Version:           2.0.0-rc.1
+ * Version:           2.0.0-rc.2
  * x-release-please-end
  * Requires at least: 7.0
  * Requires PHP:      8.3
@@ -28,7 +28,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-const MIDDAG_BOILERPLATE_VERSION = '2.0.0-rc.1'; // x-release-please-version
+const MIDDAG_BOILERPLATE_VERSION = '2.0.0-rc.2'; // x-release-please-version
 
 // Composer autoloader. On a distributed build this is always present; guard it
 // so a source checkout without `composer install` fails loud, not fatal-silent.

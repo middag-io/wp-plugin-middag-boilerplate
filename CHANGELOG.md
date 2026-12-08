@@ -4,6 +4,14 @@ All notable changes are documented here. Versions follow [Semantic Versioning](h
 this file is maintained by [release-please](https://github.com/googleapis/release-please) from
 Conventional Commits.
 
+## [2.0.0-rc.2](https://github.com/middag-io/wp-plugin-middag-boilerplate/compare/v2.0.0-rc.1...v2.0.0-rc.2) (2026-12-08)
+
+
+### Bug Fixes
+
+* **deps:** require framework ^2.0.0-rc.23, ui ^2.0.0-rc.9, wordpress ^2.0.0-rc.13 and @middag-io/react ^0.59.0 ([01b8fa9](https://github.com/middag-io/wp-plugin-middag-boilerplate/commit/01b8fa94bb65c83d6b83295aaa42e01d219bac90))
+* **repository:** hand the widget repository's logical table name to the query builder ([afc87e9](https://github.com/middag-io/wp-plugin-middag-boilerplate/commit/afc87e976dae03e2e495d2e9c0267b653410549a))
+
 ## [2.0.0-rc.1](https://github.com/middag-io/wp-plugin-middag-boilerplate/compare/v1.0.0...v2.0.0-rc.1) (2026-12-07)
 
 
