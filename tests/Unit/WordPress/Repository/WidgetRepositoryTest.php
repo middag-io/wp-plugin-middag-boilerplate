@@ -22,12 +22,16 @@ use PHPUnit\Framework\TestCase;
  * database required. The dialect is stubbed to prefix logical table names
  * with the site prefix and the plugin's table prefix ('widget' ->
  * 'wp_mdgbp_widget'), mirroring how the wpdb dialect resolves the physical
- * table name.
+ * table name, in the SQL the query builder writes. The record helpers
+ * (insert) get the logical name: the adapter prefixes every name it is given.
  */
 #[CoversClass(WidgetRepository::class)]
 final class WidgetRepositoryTest extends TestCase
 {
     private const string CREATED_AT = '2026-01-01 00:00:00';
+
+    /** The name the repository hands the record helpers; the adapter prefixes it. */
+    private const string LOGICAL_TABLE = 'widget';
 
     private const string PHYSICAL_TABLE = 'wp_mdgbp_widget';
 
@@ -40,7 +44,7 @@ final class WidgetRepositoryTest extends TestCase
         $connection->expects(self::once())
             ->method('insert')
             ->with(
-                self::PHYSICAL_TABLE,
+                self::LOGICAL_TABLE,
                 self::identicalTo([
                     'name' => 'Sensor',
                     'status' => 'draft',
