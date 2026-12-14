@@ -4,6 +4,16 @@ All notable changes are documented here. Versions follow [Semantic Versioning](h
 this file is maintained by [release-please](https://github.com/googleapis/release-please) from
 Conventional Commits.
 
+## [2.0.0-rc.3](https://github.com/middag-io/wp-plugin-middag-boilerplate/compare/v2.0.0-rc.2...v2.0.0-rc.3) (2026-12-14)
+
+
+### Bug Fixes
+
+* **deps:** raise the framework floor to 2.0.0-rc.24 and react to 0.68 ([f2adf16](https://github.com/middag-io/wp-plugin-middag-boilerplate/commit/f2adf16ed7770c7da0852907022cec2f5f80b3c6))
+* **deps:** restore the nested react dependencies in the UI lock file ([fad964d](https://github.com/middag-io/wp-plugin-middag-boilerplate/commit/fad964d937e407b6358e19a020e9fabfc2ed894c))
+* **release:** attach the plugin ZIP with the built UI to each release ([bfb2290](https://github.com/middag-io/wp-plugin-middag-boilerplate/commit/bfb229088008de7b9a563c82cd0ba2f12ae2b6d2))
+* **release:** refuse a dirty runtime tree when building the plugin ZIP ([9310ff7](https://github.com/middag-io/wp-plugin-middag-boilerplate/commit/9310ff758386f6059c2206fa5644ec3e83ea21eb))
+
 ## [2.0.0-rc.2](https://github.com/middag-io/wp-plugin-middag-boilerplate/compare/v2.0.0-rc.1...v2.0.0-rc.2) (2026-12-08)
 
 
