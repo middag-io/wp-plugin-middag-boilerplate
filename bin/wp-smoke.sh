@@ -25,9 +25,14 @@
 #      transport, the queued run records its result, `wp mdgbp recurring run
 #      SyncWidgets` runs it now, and the failure table is empty.
 #
+# With SMOKE_PLUGIN_ZIP set to the ZIP of bin/build-zip.sh, the plugin is
+# installed from that ZIP instead of linked from this checkout, and the smoke
+# also proves that the admin page enqueues the built UI and that WordPress
+# serves both of its files: the release artifact is what runs.
+#
 # The database is installed from scratch: point it at a database used for
-# nothing else. Needs php, curl, unzip and wp-cli (`wp`) on the PATH, and
-# `composer install` already run in this checkout.
+# nothing else. Needs php, curl, unzip and wp-cli (`wp`) on the PATH, and,
+# without SMOKE_PLUGIN_ZIP, `composer install` already run in this checkout.
 
 set -euo pipefail
 
@@ -46,7 +51,13 @@ for tool in php curl unzip wp; do
 done
 
 plugin_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-[[ -f "$plugin_dir/vendor/autoload.php" ]] || die 'run composer install first'
+plugin_zip="${SMOKE_PLUGIN_ZIP:-}"
+if [[ -n "$plugin_zip" ]]; then
+    [[ -f "$plugin_zip" ]] || die "SMOKE_PLUGIN_ZIP is not a file: $plugin_zip"
+    plugin_zip="$(cd "$(dirname "$plugin_zip")" && pwd)/$(basename "$plugin_zip")"
+else
+    [[ -f "$plugin_dir/vendor/autoload.php" ]] || die 'run composer install first'
+fi
 
 target="${2:-$plugin_dir/.wordpress/$major}"
 port="${SMOKE_PORT:-8089}"
@@ -107,8 +118,15 @@ wp_cli db reset --yes >/dev/null
 wp_cli core install --url="$base" --title='Smoke' --admin_user=admin \
     --admin_password=smoke-password --admin_email=smoke@example.test --skip-email >/dev/null
 
-# 3. The plugin: linked, activated, table created.
-ln -sfn "$plugin_dir" "$target/wp-content/plugins/middag-boilerplate"
+# 3. The plugin: linked (or installed from the ZIP), activated, table created.
+if [[ -n "$plugin_zip" ]]; then
+    wp_cli plugin install "$plugin_zip" >/dev/null || fail "the plugin ZIP did not install: $plugin_zip"
+    [[ -f "$target/wp-content/plugins/middag-boilerplate/middag-boilerplate.php" ]] \
+        || fail 'the plugin ZIP did not install into wp-content/plugins/middag-boilerplate'
+    echo "wp-smoke: ok the plugin installs from $(basename "$plugin_zip")"
+else
+    ln -sfn "$plugin_dir" "$target/wp-content/plugins/middag-boilerplate"
+fi
 wp_cli plugin activate middag-boilerplate >/dev/null || fail 'the plugin did not activate'
 [[ "$(wp_cli db query "SHOW TABLES LIKE 'wp_mdgbp_widget'" --skip-column-names)" == 'wp_mdgbp_widget' ]] \
     || fail 'activation did not create wp_mdgbp_widget'
@@ -135,6 +153,20 @@ page="$(curl -fsS -b "$cookies" "$base/wp-admin/admin.php?page=middag-boilerplat
 grep -q 'id="middag-boilerplate-app"' <<<"$page" || fail 'the admin page has no Inertia mount node'
 grep -q 'Widgets/Index' <<<"$page" || fail 'the admin page does not carry the Widgets/Index component'
 echo 'wp-smoke: ok the admin page renders the Inertia mount node'
+
+# From the ZIP, the built UI ships with the plugin: the page enqueues it and
+# WordPress serves both files.
+if [[ -n "$plugin_zip" ]]; then
+    assets="wp-content/plugins/middag-boilerplate/assets/dist"
+    grep -q "$assets/app.js" <<<"$page" || fail 'the admin page does not enqueue assets/dist/app.js'
+    grep -q "$assets/style.css" <<<"$page" || fail 'the admin page does not enqueue assets/dist/style.css'
+    for asset in app.js style.css; do
+        size="$(curl -fsS -o /dev/null -w '%{size_download}' "$base/$assets/$asset")" \
+            || fail "WordPress does not serve $assets/$asset"
+        [[ "$size" -gt 0 ]] || fail "$assets/$asset is empty"
+    done
+    echo 'wp-smoke: ok the admin page enqueues the built UI and WordPress serves it'
+fi
 
 nonce="$(php -r '
     preg_match("/data-page=\"([^\"]*)\"/", (string) stream_get_contents(STDIN), $m);

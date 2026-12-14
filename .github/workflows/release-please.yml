@@ -3,8 +3,9 @@ name: release-please
 # release-please through the release-please component of middag-io/actions,
 # with the token of the release GitHub App (a Release PR opened by the App
 # triggers the pull request workflows; one opened with GITHUB_TOKEN does not).
-# It only opens or updates the Release PR; merging that PR creates the tag
-# and the GitHub Release.
+# It opens or updates the Release PR; merging that PR creates the tag and the
+# GitHub Release, and the plugin-zip job then attaches the installable plugin
+# ZIP (built admin UI and production vendor tree) to that release.
 
 on:
   push:
@@ -30,3 +31,49 @@ jobs:
       app-client-id: ${{ vars.GH_APPS_MIDDAG_CI_RELEASE_CLIENT_ID }}
     secrets:
       app-private-key: ${{ secrets.GH_APPS_MIDDAG_CI_RELEASE_PRIVATE_KEY }}
+
+  # The installable plugin ZIP of a release: built from the release tag by
+  # bin/build-zip.sh (the built admin UI in assets/dist/ and the production
+  # vendor tree) and attached to the GitHub release that release-please just
+  # created. Only this job can write, and it builds what it uploads in the
+  # same job, with no shared cache.
+  plugin-zip:
+    name: Attach the plugin ZIP to the release
+    needs: release-please
+    if: needs.release-please.outputs.release-created == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release-please.outputs.tag-name }}
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.3'
+          tools: composer:v2
+          coverage: none
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+
+      - name: Build the plugin ZIP
+        id: zip
+        run: |
+          zip="$(bin/build-zip.sh "$RUNNER_TEMP/plugin-zip")"
+          unzip -Z1 "$zip" | grep -E '^[^/]+/(assets/dist/|vendor/autoload\.php$|[^/]+\.php$)'
+          echo "path=$zip" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the ZIP to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.release-please.outputs.tag-name }}
+          ZIP: ${{ steps.zip.outputs.path }}
+        run: |
+          [[ -n "$TAG" && -f "$ZIP" ]] || { echo "::error::no tag or no ZIP to upload"; exit 1; }
+          gh release upload "$TAG" "$ZIP" --clobber

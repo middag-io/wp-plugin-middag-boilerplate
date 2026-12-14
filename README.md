@@ -74,7 +74,11 @@ It needs `php`, `curl`, `unzip` and `wp-cli`, and a database used for nothing el
 - the settings page: rendered, saved through `options.php`, refused to a Subscriber;
 - the queue: the recurring WP-Cron event enqueues the sync, the queued run records it, `wp mdgbp recurring run SyncWidgets` runs it now, and the failure table stays empty.
 
-CI runs it on WordPress 7.0 and 7.1, on MySQL 8.4 and MariaDB 11.4.
+With `SMOKE_PLUGIN_ZIP=<path>` it installs the plugin from that ZIP (see
+[Release](#release)) instead of linking this checkout, and also checks that the
+admin page enqueues the built UI and that WordPress serves it. CI runs it that
+way, on the ZIP of `bin/build-zip.sh`, on WordPress 7.0 and 7.1, on MySQL 8.4
+and MariaDB 11.4.
 
 ---
 
@@ -330,6 +334,28 @@ or `?>`, never `//` — so an inline `// x-release-please-version` would corrupt
 the version to `1.2.3 // x-release-please-version` in the admin plugin list and
 update checks. `PluginHeaderTest` guards this: it parses the header exactly like
 WordPress and fails if it is not a clean semver matching the const.
+
+### The plugin ZIP of a release
+
+Every GitHub release carries an installable plugin ZIP,
+`middag-boilerplate-<version>.zip`, attached by the `plugin-zip` job of the
+release workflow. It holds the built admin UI (`assets/dist/app.js` and
+`style.css`) and the production `vendor/` tree, under one `middag-boilerplate/`
+folder: upload it in wp-admin (Plugins → Add New → Upload) or run
+`wp plugin install middag-boilerplate-<version>.zip --activate`. No Composer or
+Node.js is needed on the site. Sources, tests and dev tools are not in it.
+
+Build the same ZIP yourself with the script the release uses:
+
+```bash
+bin/build-zip.sh            # writes dist/middag-boilerplate-<version>.zip
+bin/build-zip.sh /tmp/out   # or into another folder
+```
+
+It needs `php`, `git`, `composer`, `node`/`npm`, `zip` and `unzip`. It builds
+`ui/` (`npm ci` + `npm run build:wp`), copies the tracked runtime files of the
+checkout, runs `composer install --no-dev --optimize-autoloader` in a staging
+folder (your own `vendor/` is left alone) and prints the ZIP path.
 
 ---
 
