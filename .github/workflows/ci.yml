@@ -163,8 +163,10 @@ jobs:
 
       - run: npm run build:wp
 
-  # The plugin on a real WordPress and a real database (bin/wp-smoke.sh):
-  # activate it, open the admin page, post with and without the nonce, a 405
+  # The plugin on a real WordPress and a real database (bin/wp-smoke.sh),
+  # installed from the ZIP that bin/build-zip.sh builds, the same script the
+  # release uses: install and activate it, open the admin page and fetch the
+  # built UI it enqueues, post with and without the nonce, a 405
   # for a wrong method, the 404 fallback of an unknown admin path, a
   # form-urlencoded O'Brien stored as O'Brien, a JSON
   # POST, and the REST routes. The unit and integration
@@ -218,10 +220,24 @@ jobs:
           extensions: mbstring, xml, mysqli
           tools: composer:v2, wp-cli
 
-      - name: Install dependencies (no dev)
-        run: composer install --no-dev --no-interaction --prefer-dist --no-progress
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
 
-      - name: Smoke test on WordPress ${{ matrix.wordpress }}
+      # The release artifact: built UI and production vendor tree in a ZIP
+      # whose top folder is the plugin slug.
+      - name: Build the plugin ZIP
+        id: zip
+        run: |
+          zip="$(bin/build-zip.sh "$RUNNER_TEMP/plugin-zip")"
+          unzip -Z1 "$zip" | grep -E '^[^/]+/(assets/dist/|vendor/autoload\.php$|[^/]+\.php$)'
+          echo "path=$zip" >> "$GITHUB_OUTPUT"
+
+      - name: Smoke test of the ZIP on WordPress ${{ matrix.wordpress }}
+        env:
+          SMOKE_PLUGIN_ZIP: ${{ steps.zip.outputs.path }}
         run: bin/wp-smoke.sh "${{ matrix.wordpress }}"
 
   # One required context for the branch rules: it fails when any job above did

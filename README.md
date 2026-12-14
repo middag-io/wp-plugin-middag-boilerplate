@@ -57,7 +57,7 @@ composer test    # phpunit — Unit + Integration
 cd ui && npm run typecheck && npm run lint && npm run test
 ```
 
-Requirements: PHP 8.3 or newer; `middag-io/wordpress` `^2.0.0-rc.10` and `middag-io/framework` `^2.0.0-rc.21` during the 2.0 release candidates (stable `^2.0` once they ship); WordPress 7.0 or 7.1, on MySQL or MariaDB. Action Scheduler is optional: without it the queue runs on WP-Cron.
+Requirements: PHP 8.3 or newer; `middag-io/wordpress` `^2.0.0-rc.13`, `middag-io/framework` `^2.0.0-rc.24` and `middag-io/ui` `^2.0.0-rc.9` during the 2.0 release candidates (stable `^2.0` once they ship), and `@middag-io/react` `^0.68.0` for the admin UI (floors in `composer.json` and `ui/package.json`); WordPress 7.0 or 7.1, on MySQL or MariaDB. Action Scheduler is optional: without it the queue runs on WP-Cron.
 
 Smoke test on a real WordPress and a real database (the suites above run on mocks):
 
@@ -74,7 +74,11 @@ It needs `php`, `curl`, `unzip` and `wp-cli`, and a database used for nothing el
 - the settings page: rendered, saved through `options.php`, refused to a Subscriber;
 - the queue: the recurring WP-Cron event enqueues the sync, the queued run records it, `wp mdgbp recurring run SyncWidgets` runs it now, and the failure table stays empty.
 
-CI runs it on WordPress 7.0 and 7.1, on MySQL 8.4 and MariaDB 11.4.
+With `SMOKE_PLUGIN_ZIP=<path>` it installs the plugin from that ZIP (see
+[Release](#release)) instead of linking this checkout, and also checks that the
+admin page enqueues the built UI and that WordPress serves it. CI runs it that
+way, on the ZIP of `bin/build-zip.sh`, on WordPress 7.0 and 7.1, on MySQL 8.4
+and MariaDB 11.4.
 
 ---
 
@@ -330,6 +334,32 @@ or `?>`, never `//` — so an inline `// x-release-please-version` would corrupt
 the version to `1.2.3 // x-release-please-version` in the admin plugin list and
 update checks. `PluginHeaderTest` guards this: it parses the header exactly like
 WordPress and fails if it is not a clean semver matching the const.
+
+### The plugin ZIP of a release
+
+Every GitHub release from 2.0.0-rc.3 on carries an installable plugin ZIP,
+`middag-boilerplate-<version>.zip`, attached by the `plugin-zip` job of the
+release workflow (earlier releases have no ZIP). It holds the built admin UI (`assets/dist/app.js` and
+`style.css`) and the production `vendor/` tree, under one `middag-boilerplate/`
+folder: upload it in wp-admin (Plugins → Add New → Upload) or run
+`wp plugin install middag-boilerplate-<version>.zip --activate`. No Composer or
+Node.js is needed on the site. Sources, tests and dev tools are not in it.
+
+Build the same ZIP yourself with the script the release uses:
+
+```bash
+bin/build-zip.sh            # writes dist/middag-boilerplate-<version>.zip
+bin/build-zip.sh /tmp/out   # or into another folder
+```
+
+It needs `php`, `git`, `composer`, `node`/`npm`, `zip` and `unzip`. It builds
+`ui/` (`npm ci` + `npm run build:wp`), copies the tracked runtime files of the
+checkout, runs `composer install --no-dev --optimize-autoloader` in a staging
+folder (your own `vendor/` is left alone) and prints the ZIP path.
+Only tracked files are shipped, so it stops when `src/`, `templates/`,
+`languages/` or another runtime file has uncommitted changes or untracked
+files; commit them first, or set `ALLOW_DIRTY=1` to build anyway (untracked
+files are then left out of the ZIP).
 
 ---
 

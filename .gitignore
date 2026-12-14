@@ -9,6 +9,9 @@
 # Build output (assets/dist keeps its dir via assets/dist/.gitignore)
 /assets/dist/*
 
+# Plugin ZIP (bin/build-zip.sh)
+/dist/
+
 # Env / local
 .env
 .env.local
