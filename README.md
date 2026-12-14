@@ -57,7 +57,7 @@ composer test    # phpunit — Unit + Integration
 cd ui && npm run typecheck && npm run lint && npm run test
 ```
 
-Requirements: PHP 8.3 or newer; `middag-io/wordpress` `^2.0.0-rc.10` and `middag-io/framework` `^2.0.0-rc.21` during the 2.0 release candidates (stable `^2.0` once they ship); WordPress 7.0 or 7.1, on MySQL or MariaDB. Action Scheduler is optional: without it the queue runs on WP-Cron.
+Requirements: PHP 8.3 or newer; `middag-io/wordpress` `^2.0.0-rc.13` and `middag-io/framework` `^2.0.0-rc.24` during the 2.0 release candidates (stable `^2.0` once they ship); WordPress 7.0 or 7.1, on MySQL or MariaDB. Action Scheduler is optional: without it the queue runs on WP-Cron.
 
 Smoke test on a real WordPress and a real database (the suites above run on mocks):
 
