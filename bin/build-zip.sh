@@ -26,6 +26,11 @@
 # name); the version is the Version: header of <slug>.php. Needs php, git,
 # composer, node, npm, zip and unzip on the PATH. Set SKIP_UI_BUILD=1 to
 # reuse an existing assets/dist/ build.
+#
+# Only tracked files are shipped, so the script stops when a runtime path has
+# uncommitted changes or untracked files: a new class left out of `git add`
+# would be missing from the ZIP and fatal on autoload. Commit them first, or
+# set ALLOW_DIRTY=1 to build anyway.
 
 set -euo pipefail
 
@@ -57,6 +62,24 @@ version="$(php -r '
 ' "$root/$main_file")"
 [[ "$version" =~ ^[0-9A-Za-z.+-]+$ ]] || die "the Version: header of $main_file is not a version: '$version'"
 
+runtime_paths=(
+    "$main_file" uninstall.php src templates languages
+    composer.json composer.lock LICENSE README.md CHANGELOG.md
+)
+
+# The ZIP holds tracked files only (step 2): refuse a working tree whose
+# runtime paths differ from what is committed, unless told otherwise.
+dirty="$(cd "$root" && git status --porcelain --untracked-files=all -- "${runtime_paths[@]}")"
+if [[ -n "$dirty" ]]; then
+    if [[ "${ALLOW_DIRTY:-0}" == '1' ]]; then
+        echo "build-zip: ALLOW_DIRTY=1, building with uncommitted runtime changes (untracked files are left out):" >&2
+        echo "$dirty" >&2
+    else
+        echo "$dirty" >&2
+        die 'runtime files have uncommitted changes or untracked files (listed above); commit them or set ALLOW_DIRTY=1'
+    fi
+fi
+
 # 1. The admin UI. The PHP side enqueues assets/dist/app.js and style.css.
 if [[ "${SKIP_UI_BUILD:-0}" != '1' ]]; then
     command -v npm >/dev/null || die 'npm is required (or set SKIP_UI_BUILD=1)'
@@ -72,10 +95,6 @@ trap 'rm -rf "$work"' EXIT
 stage="$work/$slug"
 mkdir -p "$stage"
 
-runtime_paths=(
-    "$main_file" uninstall.php src templates languages
-    composer.json composer.lock LICENSE README.md CHANGELOG.md
-)
 (
     cd "$root"
     git ls-files -z -- "${runtime_paths[@]}" | while IFS= read -r -d '' file; do
