@@ -258,9 +258,8 @@ jobs:
           done
 
   # The aggregated gate, under the name the organization uses. It fails when a
-  # job above failed, was cancelled or was skipped.
-  # No job here has a condition of
-  # its own, so no skip is accepted.
+  # job above failed, was cancelled or was skipped. No job here has a condition
+  # of its own, so no skip is accepted.
   ci-gate:
     name: ci-gate
     if: always()
